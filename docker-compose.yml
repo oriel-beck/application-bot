@@ -1,4 +1,4 @@
-# Local / all-in-one stack — Postgres, Redis, Chroma, bot, ingestor.
+# Local / all-in-one stack — Postgres, Redis, Chroma, bot (+ on-demand ingestor).
 #
 # Pulls ghcr.io/oriel-beck/application-bot by default. Override with APPBOT_IMAGE
 # or pass --build to compile from this tree.
@@ -52,8 +52,6 @@ services:
         condition: service_started
       chroma:
         condition: service_started
-      ingestor:
-        condition: service_completed_successfully
     networks:
       - appbot
 
@@ -70,7 +68,10 @@ services:
     networks:
       - appbot
 
+  # Not started by `up`: the bot's `/reingest` command (and its weekly run) does the ingest and
+  # refreshes the bot's caches. For a manual run: docker compose --profile ingest run --rm ingestor
   ingestor:
+    profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
     build: .
     command: ['node', 'src/scripts/ingest-wiki.js']

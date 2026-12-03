@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Collection } from 'chromadb';
 import {
@@ -122,15 +122,35 @@ export function bdscriptFunctionNames(index: BdscriptFunctionIndex): Set<string>
   return new Set(index.keys());
 }
 
-/** Write the index to `json/` (same file the wiki ingest writes) so later startups skip the API. */
-export async function saveBdscriptFunctionIndex(index: BdscriptFunctionIndex, cwd = process.cwd()): Promise<void> {
+/**
+ * Write the index to `json/` (same file the wiki ingest writes) so later startups skip the API.
+ * Written to a temp file and renamed over the old one, so a reader never sees a partial file.
+ * Returns whether the write succeeded.
+ */
+export async function saveBdscriptFunctionIndex(index: BdscriptFunctionIndex, cwd = process.cwd()): Promise<boolean> {
   const path = join(cwd, 'json', INDEX_FILENAME);
+  const tmpPath = `${path}.tmp`;
   try {
-    await writeFile(path, `${JSON.stringify(bdscriptFunctionIndexToJson(index), null, 2)}\n`);
+    await writeFile(tmpPath, `${JSON.stringify(bdscriptFunctionIndexToJson(index), null, 2)}\n`);
+    await rename(tmpPath, path);
     console.log(`[bdfd-ai] Cached function index to ${path}`);
+    return true;
   } catch (err) {
     console.warn(`[bdfd-ai] Could not cache function index to ${path}:`, err);
+    return false;
   }
+}
+
+export interface FunctionIndexDiff {
+  added: string[];
+  removed: string[];
+}
+
+/** Names present in only one of the two indexes, sorted. */
+export function diffFunctionIndex(before: BdscriptFunctionIndex, after: BdscriptFunctionIndex): FunctionIndexDiff {
+  const added = [...after.keys()].filter((name) => !before.has(name)).sort();
+  const removed = [...before.keys()].filter((name) => !after.has(name)).sort();
+  return { added, removed };
 }
 
 /**
