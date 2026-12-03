@@ -1,3 +1,4 @@
+import { text, v2Edit } from '@lib/components-v2.js';
 import {
   generateQuestionListComponents,
   generateQuestionListEmbed
@@ -41,11 +42,7 @@ export class QuestionListDirPageHandler extends InteractionHandler {
 
     const rows = await this.container.questions.getAll().catch(() => null);
     if (!rows?.length) {
-      return interaction.update({
-        content: 'No questions (or failed to load).',
-        embeds: [],
-        components: []
-      });
+      return interaction.update(v2Edit([text('No questions (or failed to load).')])).catch(() => null);
     }
 
     const list = rows as unknown as Question[];
@@ -54,14 +51,18 @@ export class QuestionListDirPageHandler extends InteractionHandler {
     const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
     const safePage = Math.min(pageIndex, totalPages - 1);
 
-    return interaction.update({
-      embeds: generateQuestionListEmbed(list, {
-        pageIndex: safePage,
-        perPage,
-        totalPages
-      }),
-      components: generateQuestionListComponents(list, safePage, totalCount)
-    });
+    return interaction
+      .update(
+        v2Edit([
+          ...generateQuestionListEmbed(list, {
+            pageIndex: safePage,
+            perPage,
+            totalPages
+          }),
+          ...generateQuestionListComponents(list, safePage, totalCount)
+        ])
+      )
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

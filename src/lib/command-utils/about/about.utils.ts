@@ -1,11 +1,12 @@
-import { Colors, EmbedBuilder } from 'discord.js';
+import { Card } from '@lib/components-v2.js';
+import { Colors } from 'discord.js';
 
 export const PRIVACY_POLICY_URL = 'https://oriel-beck.github.io/application-bot/legal/privacy-policy.html';
 export const TERMS_OF_SERVICE_URL = 'https://oriel-beck.github.io/application-bot/legal/terms-of-service.html';
 
 export function generateAboutEmbed() {
   return [
-    new EmbedBuilder()
+    new Card()
       .setTitle('About the bot')
       .setDescription(
         [

@@ -1,3 +1,4 @@
+import { Card, v2Edit } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { Colors, type ButtonInteraction, MessageFlags } from 'discord.js';
@@ -17,16 +18,9 @@ export class CancelButtonHandler extends InteractionHandler {
     }
 
     interaction.editReply('Cancelled application process.');
-    return interaction.message.edit({
-      content: '',
-      embeds: [
-        {
-          title: 'Application cancelled.',
-          color: Colors.Red
-        }
-      ],
-      components: []
-    });
+    return interaction.message
+      .edit(v2Edit([new Card().setTitle('Application cancelled.').setColor(Colors.Red)]))
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

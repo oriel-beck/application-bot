@@ -1,3 +1,4 @@
+import { v2Edit } from '@lib/components-v2.js';
 import { generateApplyComponents, generateApplyEmbed } from '@lib/command-utils/apply/apply.utils.js';
 import { applicationExists } from '@lib/util.js';
 import { ApplyOptions } from '@sapphire/decorators';
@@ -49,16 +50,24 @@ export class AnswerModalHandler extends InteractionHandler {
 
     if ((!app?.answers || !app.answers[questionNum]) && questionNum + 1 !== app?.questions.length) {
       // edit to the next question and answer
-      return interaction.message?.edit({
-        embeds: generateApplyEmbed(app!.questions[questionNum + 1], answers[questionNum + 1], questionNum + 1),
-        components: generateApplyComponents(answers, questionNum + 1)
-      });
+      return interaction.message
+        ?.edit(
+          v2Edit([
+            ...generateApplyEmbed(app!.questions[questionNum + 1], answers[questionNum + 1], questionNum + 1),
+            ...generateApplyComponents(answers, questionNum + 1)
+          ])
+        )
+        .catch(() => null);
     } else {
       // edit to the current question and answer
-      return interaction.message?.edit({
-        embeds: generateApplyEmbed(app!.questions[questionNum], answer, questionNum),
-        components: generateApplyComponents(answers, questionNum)
-      });
+      return interaction.message
+        ?.edit(
+          v2Edit([
+            ...generateApplyEmbed(app!.questions[questionNum], answer, questionNum),
+            ...generateApplyComponents(answers, questionNum)
+          ])
+        )
+        .catch(() => null);
     }
   }
 

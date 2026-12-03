@@ -1,5 +1,5 @@
+import { Card, text, v2Edit } from '@lib/components-v2.js';
 import {
-  EmbedBuilder,
   type CommandInteraction,
   type User,
   ActionRowBuilder,
@@ -9,7 +9,11 @@ import {
   TextInputBuilder,
   TextInputStyle,
   ModalSubmitInteraction,
-  Colors
+  Colors,
+  ComponentType,
+  ContainerBuilder,
+  type APIContainerComponent,
+  type Message
 } from 'discord.js';
 import { ReportCustomIDs } from '../../constants/custom-ids.js';
 
@@ -20,7 +24,7 @@ export function generateReportEmbed(
   message?: string
 ) {
   return [
-    new EmbedBuilder()
+    new Card()
       .setTitle(`New report from ${interaction.user.tag}`)
       .setDescription(
         `${message ? `[Jump to message]${`https://discord.com/channels/${interaction.guild?.id}/${interaction.channel?.id}/${message}`}` : `[Jump to channel](${interaction.channel?.url})`}`
@@ -37,6 +41,36 @@ export function generateReportEmbed(
         }
       ])
   ];
+}
+
+/**
+ * The report message turned green, without its buttons, with who resolved it. Works for V2
+ * reports and for reports sent as embeds before the switch to Components V2.
+ */
+export function buildResolvedReport(message: Message, resolver: User) {
+  const resolvedLine = text(`Resolved by ${resolver}.`);
+
+  const legacy = message.embeds[0];
+  if (legacy) {
+    const card = new Card()
+      .setTitle(legacy.title)
+      .setDescription(legacy.description)
+      .addFields(legacy.fields.map(({ name, value }) => ({ name, value })))
+      .setColor(Colors.Green);
+    return v2Edit([card, resolvedLine]);
+  }
+
+  const containers = message.components
+    .filter((component) => component.type === ComponentType.Container)
+    .map((component) => {
+      const json = component.toJSON() as APIContainerComponent;
+      return new ContainerBuilder({
+        ...json,
+        accent_color: Colors.Green,
+        components: json.components.filter((child) => child.type !== ComponentType.ActionRow)
+      });
+    });
+  return v2Edit([...containers, resolvedLine]);
 }
 
 export function generateReportComponents() {

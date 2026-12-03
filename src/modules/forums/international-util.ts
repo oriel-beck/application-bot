@@ -1,5 +1,6 @@
+import { Card } from '@lib/components-v2.js';
 import { container } from '@sapphire/framework';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors } from 'discord.js';
 import { ForumCustomIDs } from '@lib/constants/custom-ids.js';
 import {
   detectInternationalSupportLanguage,
@@ -8,7 +9,7 @@ import {
 } from './international-support.i18n.js';
 
 export function internationalResolvedEmbed(strings: InternationalSupportStrings) {
-  return new EmbedBuilder()
+  return new Card()
     .setTitle(strings.resolvedTitle)
     .setDescription(strings.resolvedDescription)
     .setFooter({ text: strings.resolvedFooter })
@@ -19,7 +20,7 @@ export function generateInternationalPostHelpEmbed(appliedTags: string[]) {
   const locale = detectInternationalSupportLanguage(appliedTags);
   const strings = getInternationalSupportStrings(locale);
 
-  const embed = new EmbedBuilder()
+  const embed = new Card()
     .setTitle(strings.embedTitle)
     .setDescription(`${strings.embedDescription}\n\n${strings.aiInvokeHint}`)
     .setColor(Colors.Blurple)

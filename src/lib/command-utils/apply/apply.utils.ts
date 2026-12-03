@@ -1,9 +1,9 @@
+import { Card } from '@lib/components-v2.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   Colors,
-  EmbedBuilder,
   ModalBuilder,
   StringSelectMenuBuilder,
   TextInputBuilder,
@@ -13,7 +13,7 @@ import { ApplyCustomIDs } from '../../constants/custom-ids.js';
 
 export function generateApplyEmbed(question: string, answer = 'N/A', questionNum = 0) {
   return [
-    new EmbedBuilder()
+    new Card()
       .setTitle(`Question ${questionNum + 1}`)
       .setFields([
         {

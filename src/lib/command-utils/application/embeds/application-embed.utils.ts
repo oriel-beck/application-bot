@@ -1,4 +1,5 @@
-import { EmbedBuilder, type APIEmbedField, Colors, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { Card } from '@lib/components-v2.js';
+import { type APIEmbedField, Colors, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { container } from '@sapphire/framework';
 import { ApplicationCustomIDs } from '../../../constants/custom-ids.js';
 import { type ApplicationStateKeys } from '../../../constants/application.js';
@@ -9,7 +10,7 @@ export async function generateApplicationEmbed(application: Application, page = 
   const questions = [...application.questions].splice(page * 7, 7);
   const answers = [...(application.answers || [])].splice(page * 7, 7);
   return [
-    new EmbedBuilder()
+    new Card()
       .setTitle(`Application from ${user ? user.tag : application.user}`)
       .addFields(mapQuestionsAndAnswersToFields(questions, answers, page))
       .setColor(applicaionEmbedColorFromState(state || application.state))

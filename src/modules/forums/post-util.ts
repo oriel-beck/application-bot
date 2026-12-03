@@ -1,3 +1,4 @@
+import { Card, v2Edit, v2Message, withoutActionRows } from '@lib/components-v2.js';
 import { cleanupClosedSupportChannel } from '@lib/bdfd-ai/cleanup-channel.js';
 import { ForumCustomIDs } from '@lib/constants/custom-ids.js';
 import { container } from '@sapphire/framework';
@@ -5,7 +6,6 @@ import {
   DiscordAPIError,
   type ActionRowBuilder,
   type ButtonBuilder,
-  type EmbedBuilder,
   type Message,
   type ThreadChannel
 } from 'discord.js';
@@ -84,7 +84,7 @@ export function hasCloseTag(kind: ForumPostKind, tags: string[]): boolean {
 export function generateHelpPayload(
   kind: ForumPostKind,
   appliedTags: string[]
-): { embed: EmbedBuilder; row: ActionRowBuilder<ButtonBuilder> } {
+): { embed: Card; row: ActionRowBuilder<ButtonBuilder> } {
   if (kind === 'support') return generatePostHelpEmbed(appliedTags);
   if (kind === 'international_support') return generateInternationalPostHelpEmbed(appliedTags);
   return generateBugReportHelpEmbed(appliedTags);
@@ -161,7 +161,7 @@ export async function syncForumHelpEmbed(thread: ThreadChannel, kind: ForumPostK
   if (!message) return;
 
   const { embed, row } = generateHelpPayload(kind, appliedTags);
-  await message.edit({ embeds: [embed], components: [row] }).catch(() => null);
+  await message.edit(v2Edit([embed, row])).catch(() => null);
 }
 
 export async function applyForumCloseFlow(
@@ -181,10 +181,10 @@ export async function applyForumCloseFlow(
       cleanupAi
     } = buildCloseContent(kind, closeKind, localeTags, guildName, thread.url);
 
-    await thread.send({ embeds: [closeEmbed] });
+    await thread.send(v2Message([closeEmbed]));
 
     const helpMessage = await fetchForumHelpMessage(thread);
-    if (helpMessage) await helpMessage.edit({ components: [] }).catch(() => null);
+    if (helpMessage) await helpMessage.edit(withoutActionRows(helpMessage)).catch(() => null);
 
     await dmThreadOwner(thread, dmContent);
 
@@ -219,7 +219,7 @@ function buildCloseContent(
   localeTags: string[],
   guildName: string,
   url: string
-): { embed: EmbedBuilder; dmContent: string; cleanupAi: boolean } {
+): { embed: Card; dmContent: string; cleanupAi: boolean } {
   if (kind === 'international_support') {
     const strings = getInternationalSupportStrings(detectInternationalSupportLanguage(localeTags));
     return {

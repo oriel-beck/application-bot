@@ -15,10 +15,7 @@ export class CheckCodeModalHandler extends InteractionHandler {
       return;
     }
 
-    await interaction.reply({
-      ...buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex),
-      flags: MessageFlags.Ephemeral
-    });
+    await interaction.reply(buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex));
   }
 
   public parse(interaction: ModalSubmitInteraction) {

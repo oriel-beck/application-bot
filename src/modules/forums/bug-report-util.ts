@@ -1,5 +1,6 @@
+import { Card } from '@lib/components-v2.js';
 import { container } from '@sapphire/framework';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors } from 'discord.js';
 import { ForumCustomIDs } from '@lib/constants/custom-ids.js';
 
 export function isBugReportsForum(parentChannelId: string | undefined): boolean {
@@ -22,7 +23,7 @@ export function generateBugReportHelpEmbed(appliedTags: string[]) {
     warning =
       'You cannot have a post with multiple topic tags, please use only one of `Website`, `App`, `BDL`, `BDFD Wiki`, or `Flowcharts`.';
 
-  const embed = new EmbedBuilder().setTitle('BDFD Bug Report').setColor(Colors.Blurple);
+  const embed = new Card().setTitle('BDFD Bug Report').setColor(Colors.Blurple);
   if (warning) embed.setDescription(`⚠️ ${warning}`);
 
   embed.addFields({
@@ -66,7 +67,7 @@ export function generateBugReportHelpEmbed(appliedTags: string[]) {
 }
 
 export function bugReportResolvedEmbed() {
-  return new EmbedBuilder()
+  return new Card()
     .setTitle('Resolved')
     .setDescription(
       'Your post has been resolved, locked, and archived, if there are additional issues please open a new post.'
@@ -76,7 +77,7 @@ export function bugReportResolvedEmbed() {
 }
 
 export function bugReportNotABugEmbed() {
-  return new EmbedBuilder()
+  return new Card()
     .setTitle('Not a Bug')
     .setDescription(
       'This post has been marked as not a bug, locked, and archived. If you still need help, please open a new post.'

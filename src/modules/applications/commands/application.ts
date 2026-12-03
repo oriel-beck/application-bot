@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { MessageFlags } from 'discord.js';
 import {
   generateApplicationComponents,
@@ -114,10 +115,12 @@ export class SlashCommand extends Subcommand {
       return interaction.editReply('This application does not exist in the database.');
     }
 
-    return interaction.editReply({
-      embeds: await generateApplicationEmbed(app.at(0)!),
-      components: generateApplicationComponents(app.at(0)!, 0, app.at(0)?.state === ApplicationState.pending)
-    });
+    return interaction.editReply(
+      v2Message([
+        ...(await generateApplicationEmbed(app.at(0)!)),
+        ...generateApplicationComponents(app.at(0)!, 0, app.at(0)?.state === ApplicationState.pending)
+      ])
+    );
   }
 
   public async list(interaction: Subcommand.ChatInputCommandInteraction) {
@@ -136,14 +139,16 @@ export class SlashCommand extends Subcommand {
     const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
     const pageIndex = 0;
 
-    return interaction.editReply({
-      embeds: generateApplicationListEmbed(
-        totalCount,
-        state,
-        totalCount > 125 ? { pageIndex, perPage, totalPages } : undefined
-      ),
-      components: generateApplicationListComponents(allApps, state, pageIndex, totalCount)
-    });
+    return interaction.editReply(
+      v2Message([
+        ...generateApplicationListEmbed(
+          totalCount,
+          state,
+          totalCount > 125 ? { pageIndex, perPage, totalPages } : undefined
+        ),
+        ...generateApplicationListComponents(allApps, state, pageIndex, totalCount)
+      ])
+    );
   }
 
   public async toggle(interaction: Subcommand.ChatInputCommandInteraction) {

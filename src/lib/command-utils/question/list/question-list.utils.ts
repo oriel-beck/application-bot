@@ -1,9 +1,9 @@
+import { Card } from '@lib/components-v2.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   Colors,
-  EmbedBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder
 } from 'discord.js';
@@ -41,9 +41,7 @@ export function generateQuestionListEmbed(
     description = `There are **${count}** questions. ${howTo}`;
   }
 
-  return [
-    new EmbedBuilder().setTitle(`Listing ${count} questions`).setColor(Colors.Blurple).setDescription(description)
-  ];
+  return [new Card().setTitle(`Listing ${count} questions`).setColor(Colors.Blurple).setDescription(description)];
 }
 
 export function generateQuestionListComponents(

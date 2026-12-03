@@ -1,3 +1,4 @@
+import { text, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { ChannelType, type ModalSubmitInteraction, MessageFlags } from 'discord.js';
@@ -143,11 +144,13 @@ export class DecisionButtonHandler extends InteractionHandler {
     );
     if (channel?.type === ChannelType.GuildText) {
       const decidedMessage = await channel
-        .send({
-          content: `Application from <@${application.user.toString()}>`,
-          embeds: await generateApplicationEmbed(application, 0, type),
-          components: generateApplicationComponents(application, 0, type === ApplicationState.pending)
-        })
+        .send(
+          v2Message([
+            text(`Application from <@${application.user.toString()}>`),
+            ...(await generateApplicationEmbed(application, 0, type)),
+            ...generateApplicationComponents(application, 0, type === ApplicationState.pending)
+          ])
+        )
         .catch(() => null);
 
       if (decidedMessage) {

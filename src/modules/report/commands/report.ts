@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { ChannelType, MessageFlags } from 'discord.js';
@@ -30,10 +31,9 @@ export class SlashCommand extends Command {
     const reportChannel = this.container.client.channels.cache.get(this.container.config.channels.report);
 
     if (reportChannel?.type === ChannelType.GuildText) {
-      return reportChannel.send({
-        embeds: generateReportEmbed(interaction, user, reason),
-        components: generateReportComponents()
-      });
+      return reportChannel.send(
+        v2Message([...generateReportEmbed(interaction, user, reason), ...generateReportComponents()])
+      );
     }
 
     return;

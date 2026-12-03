@@ -1,3 +1,4 @@
+import { v2Edit } from '@lib/components-v2.js';
 import {
   generateApplicationComponents,
   generateApplicationEmbed
@@ -37,10 +38,14 @@ export class PaginationButtonHandler extends InteractionHandler {
       });
     }
 
-    return interaction.update({
-      embeds: await generateApplicationEmbed(app, page),
-      components: generateApplicationComponents(app, page, app.state === ApplicationState.pending)
-    });
+    return interaction
+      .update(
+        v2Edit([
+          ...(await generateApplicationEmbed(app, page)),
+          ...generateApplicationComponents(app, page, app.state === ApplicationState.pending)
+        ])
+      )
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {
