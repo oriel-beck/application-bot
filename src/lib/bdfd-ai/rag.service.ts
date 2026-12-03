@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import { type ChromaClient, type Collection } from 'chromadb';
 import { API_FUNCTION_TOP_K, searchApiFunctionDocs, splitApiDocHits } from './api-function-search.js';
 import { createChromaClient } from './chroma-client.js';
+import { WIKI_COLLECTION } from './ingest-runner.js';
 import {
   type BdscriptFunctionIndex,
   checkBdscriptFunctions,
@@ -42,7 +43,12 @@ import {
 import { WIKI_BASE_URL } from './wiki-ingest.js';
 import { sectionUrl, WikiPageIndex, type WikiPageKind, type WikiSearchHit } from './wiki-page-index.js';
 
-const WIKI_COLLECTION = 'bdfd-wiki';
+export interface RagReloadResult {
+  functionCount: number;
+  wikiPages: number;
+  ready: boolean;
+}
+
 const CHAT_MODEL = 'gpt-4o-mini';
 const INITIAL_TOP_K = 6;
 /** Related wiki pages linked under every answer. */
@@ -147,43 +153,77 @@ export class RagService {
     // Loaded before the OpenAI/Chroma checks: `/check-code` only needs the index, not the AI.
     this.functionIndex = await ensureFunctionIndex();
 
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (apiKey) {
+      this.openai = new OpenAI({ apiKey });
+    } else {
+      console.warn('[bdfd-ai] OPENAI_API_KEY is not set; AI support is disabled.');
+    }
+
     // Chroma is connected even without OpenAI: `/search wiki` title search only needs the chunks.
     const chromaUrl = process.env.CHROMA_URL ?? 'http://localhost:8000';
     this.chroma = createChromaClient(chromaUrl);
     try {
-      this.collection = await this.chroma.getOrCreateCollection({
-        name: WIKI_COLLECTION,
-        // We always supply precomputed embeddings ourselves (search/upsert); explicit `null`
-        // (not `undefined`) skips chromadb's attempt to lazily resolve a default embedding
-        // function from the optional @chroma-core/default-embed package, which isn't installed.
-        embeddingFunction: null
-      });
+      await this.reload(this.functionIndex);
     } catch (err) {
-      console.error('[bdfd-ai] Failed to connect to Chroma:', err);
-      return;
+      this.wikiIndexLoadedAt = Date.now();
+      console.error('[bdfd-ai] Failed to load the Chroma collection:', err);
     }
+  }
 
-    await this.loadWikiIndex();
+  /** Chroma client for the ingest runner; null only before `init()`. */
+  get chromaClient(): ChromaClient | null {
+    return this.chroma;
+  }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      console.warn('[bdfd-ai] OPENAI_API_KEY is not set; AI support is disabled.');
-      return;
-    }
-    this.openai = new OpenAI({ apiKey });
+  /** OpenAI client for the ingest runner; null when `OPENAI_API_KEY` is unset. */
+  get openaiClient(): OpenAI | null {
+    return this.openai;
+  }
 
-    if (this.functionIndex.size === 0) {
+  /**
+   * Re-fetch the collection handle (its id changes when an ingest replaces it), rebuild the wiki
+   * page index and swap in `functionIndex` (default: re-read from `json/`). Everything is loaded
+   * first and the fields replaced together, so in-flight requests finish on the old objects; if
+   * anything fails, it throws and the current state is kept.
+   */
+  async reload(functionIndex?: BdscriptFunctionIndex): Promise<RagReloadResult> {
+    if (!this.chroma) throw new Error('RagService.init() has not run');
+
+    const nextFunctionIndex = functionIndex ?? (await ensureFunctionIndex());
+    const collection = await this.chroma.getOrCreateCollection({
+      name: WIKI_COLLECTION,
+      // We always supply precomputed embeddings ourselves (search/upsert); explicit `null`
+      // (not `undefined`) skips chromadb's attempt to lazily resolve a default embedding
+      // function from the optional @chroma-core/default-embed package, which isn't installed.
+      embeddingFunction: null
+    });
+    const wikiIndex = new WikiPageIndex(await loadWikiChunkRecords(collection));
+
+    this.functionIndex = nextFunctionIndex;
+    this.collection = collection;
+    this.wikiIndex = wikiIndex;
+    this.wikiIndexLoadedAt = Date.now();
+    this.ready = Boolean(this.openai) && nextFunctionIndex.size > 0;
+
+    console.log(`[bdfd-ai] Wiki search index ready (${wikiIndex.size} pages)`);
+    if (nextFunctionIndex.size === 0) {
       console.error('[bdfd-ai] No BDScript functions indexed; AI support disabled.');
-      return;
+    } else if (this.ready) {
+      console.log(`[bdfd-ai] RAG service ready (${nextFunctionIndex.size} BDScript functions indexed)`);
     }
-
-    this.ready = true;
-    console.log(`[bdfd-ai] RAG service ready (${this.functionIndex.size} BDScript functions indexed)`);
+    return { functionCount: nextFunctionIndex.size, wikiPages: wikiIndex.size, ready: this.ready };
   }
 
   private async loadWikiIndex(): Promise<void> {
-    if (!this.collection) return;
     this.wikiIndexLoadedAt = Date.now();
+    if (!this.collection) {
+      // Chroma was unreachable at startup: retry the whole connection.
+      await this.reload(this.functionIndex).catch((err) =>
+        console.error('[bdfd-ai] Failed to load the Chroma collection:', err)
+      );
+      return;
+    }
     try {
       this.wikiIndex = new WikiPageIndex(await loadWikiChunkRecords(this.collection));
       console.log(`[bdfd-ai] Wiki search index ready (${this.wikiIndex.size} pages)`);

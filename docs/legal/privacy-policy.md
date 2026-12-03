@@ -129,7 +129,7 @@ Message content the Bot receives is stored only for the features described above
 | Ticket transcripts                  | Kept until deleted via transcript tools, ticket-close flows that remove them, or operator action        |
 | AI conversation turns               | Cleared on channel cleanup, owner delete, or inactivity sweep; not used as permanent chat archives      |
 | Redis keys                          | Expire according to TTL / feature logic                                                                 |
-| AI vector index (wiki/guides)       | Rebuilt/replaced when documentation ingest is re-run                                                    |
+| AI vector index (wiki/guides)       | Rebuilt/replaced weekly, and when the operator re-runs documentation ingest                                                |
 
 Exact retention may change as features are maintained; staff tools and operator procedures control deletion.
 

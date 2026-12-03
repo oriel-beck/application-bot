@@ -11,11 +11,13 @@ import {
 import {
   type BdscriptFunctionIndex,
   bdscriptFunctionNames,
+  diffFunctionIndex,
   ensureFunctionIndex,
   fetchApiDocsForNames,
   inferBdscriptKind,
   normalizeBdscriptFunctionName,
   registerBdscriptFunctionsFromMarkdown,
+  saveBdscriptFunctionIndex,
   wikiUrlFromPath
 } from './bdscript-function-index.js';
 
@@ -220,5 +222,41 @@ describe('ensureFunctionIndex', () => {
     const index = await ensureFunctionIndex(cwd);
     expect(index.size).toBe(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('diffFunctionIndex', () => {
+  const rec = { url: '', file: 'api/bdfd/x', kind: 'function' as const };
+
+  it('lists added and removed names, sorted', () => {
+    const before: BdscriptFunctionIndex = new Map([
+      ['keep', rec],
+      ['gone', rec]
+    ]);
+    const after: BdscriptFunctionIndex = new Map([
+      ['zNew', rec],
+      ['keep', rec],
+      ['aNew', rec]
+    ]);
+    expect(diffFunctionIndex(before, after)).toEqual({ added: ['aNew', 'zNew'], removed: ['gone'] });
+  });
+});
+
+describe('saveBdscriptFunctionIndex', () => {
+  it('writes the JSON and leaves no temp file behind', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fn-index-'));
+    try {
+      await mkdir(join(dir, 'json'));
+      const index: BdscriptFunctionIndex = new Map([['x', { url: '', file: 'api/bdfd/x', kind: 'function' }]]);
+      expect(await saveBdscriptFunctionIndex(index, dir)).toBe(true);
+      expect(JSON.parse(await readFile(join(dir, 'json', 'bdscript-functions.json'), 'utf8'))).toHaveProperty('x');
+      await expect(readFile(join(dir, 'json', 'bdscript-functions.json.tmp'))).rejects.toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reports failure instead of throwing', async () => {
+    expect(await saveBdscriptFunctionIndex(new Map(), join(tmpdir(), 'does-not-exist-fn-index'))).toBe(false);
   });
 });

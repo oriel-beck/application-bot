@@ -145,6 +145,10 @@ docker compose -f docker-compose.infra.yml pull
 docker compose -f docker-compose.infra.yml up -d
 ```
 
+### BDFD AI data (Chroma)
+
+`up` does not ingest. The bot re-ingests the wiki, BDFD API and guide channels **weekly**, and the owner can run **`/reingest`** at any time; both refresh the bot's caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENAI_API_KEY`.
+
 ## Lint and format
 
 - `yarn lint` — run ESLint
