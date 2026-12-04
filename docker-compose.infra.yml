@@ -59,7 +59,8 @@ services:
     image: chromadb/chroma:1.5.9
     restart: unless-stopped
     volumes:
-      - chroma_data:/chroma/chroma
+      # Chroma 1.x persists to /data (persist_path in its /config.yaml); /chroma/chroma was the 0.x path.
+      - chroma_data:/data
     environment:
       ANONYMIZED_TELEMETRY: 'false'
     depends_on:
