@@ -12,7 +12,7 @@
 
 ## Shared command-utils
 
-- `src/lib/command-utils/blacklist/show/` — show embed/utilities.
+- `src/lib/command-utils/blacklist/show/` — show card/utilities.
 
 ## Related schema
 

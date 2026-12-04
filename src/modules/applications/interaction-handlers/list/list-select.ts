@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import {
   generateApplicationComponents,
   generateApplicationEmbed
@@ -38,10 +39,12 @@ export class ListSelectHandler extends InteractionHandler {
       });
     }
 
-    return interaction.reply({
-      embeds: await generateApplicationEmbed(app!),
-      components: generateApplicationComponents(app!, 0, app.state === ApplicationState.pending)
-    });
+    return interaction.reply(
+      v2Message([
+        ...(await generateApplicationEmbed(app!)),
+        ...generateApplicationComponents(app!, 0, app.state === ApplicationState.pending)
+      ])
+    );
   }
 
   public parse(interaction: StringSelectMenuInteraction) {

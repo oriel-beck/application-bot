@@ -28,8 +28,8 @@
 
 ## Shared command-utils
 
-- `src/lib/command-utils/question/list/` — list embed + string-select rows; ≤125 questions uses up to five rows; **>125** uses four rows (100 options) + one button row per page.
-- `src/lib/command-utils/question/show/` — show embed + components.
+- `src/lib/command-utils/question/list/` — list card + string-select rows; ≤125 questions uses up to five rows; **>125** uses four rows (100 options) + one button row per page.
+- `src/lib/command-utils/question/show/` — show card + components.
 
 ## Assets
 

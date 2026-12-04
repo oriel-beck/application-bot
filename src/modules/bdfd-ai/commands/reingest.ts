@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { currentReingest, formatIngestProgress, reingest, ReingestBusyError } from '@lib/bdfd-ai/reingest.js';
 import {
   buildReingestErrorEmbed,
@@ -28,22 +29,19 @@ export class ReingestCommand extends Command {
     }
 
     const startedAt = Date.now();
-    await interaction.reply({
-      embeds: [buildReingestProgressEmbed('Starting…', startedAt)],
-      flags: MessageFlags.Ephemeral
-    });
+    await interaction.reply(v2Message([buildReingestProgressEmbed('Starting…', startedAt)], { ephemeral: true }));
 
     let lastEdit = 0;
     const onProgress = (status: string) => {
       const now = Date.now();
       if (now - lastEdit < PROGRESS_EDIT_INTERVAL_MS) return;
       lastEdit = now;
-      interaction.editReply({ embeds: [buildReingestProgressEmbed(status, startedAt, now)] }).catch(() => undefined);
+      interaction.editReply(v2Message([buildReingestProgressEmbed(status, startedAt, now)])).catch(() => undefined);
     };
 
     try {
       const outcome = await reingest('command', (progress) => onProgress(formatIngestProgress(progress)));
-      return interaction.editReply({ embeds: [buildReingestResultEmbed(outcome)] });
+      return interaction.editReply(v2Message([buildReingestResultEmbed(outcome)]));
     } catch (err) {
       const message =
         err instanceof ReingestBusyError
@@ -52,7 +50,7 @@ export class ReingestCommand extends Command {
             ? err.message
             : String(err);
       console.error('[bdfd-ai] Re-ingest failed:', err);
-      return interaction.editReply({ embeds: [buildReingestErrorEmbed(message)] });
+      return interaction.editReply(v2Message([buildReingestErrorEmbed(message)]));
     }
   }
 

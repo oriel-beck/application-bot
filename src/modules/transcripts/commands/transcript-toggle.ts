@@ -1,6 +1,6 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { EmbedBuilder, MessageFlags } from 'discord.js';
 
 @ApplyOptions<Command.Options>({
   name: 'transcript-toggle',
@@ -16,7 +16,7 @@ export class TranscriptToggleCommand extends Command {
 
     await this.container.settings.update(guildId, 'transcriptsEnabled', next);
 
-    const embed = new EmbedBuilder()
+    const embed = new Card()
       .setTitle('Ticket transcripts')
       .setDescription(
         next
@@ -24,7 +24,7 @@ export class TranscriptToggleCommand extends Command {
           : 'Ticket transcripts are now **disabled**. New messages are not recorded, and closing a ticket does not DM a transcript. Existing transcripts are kept.'
       );
 
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    return interaction.reply(v2Message([embed], { ephemeral: true }));
   }
 
   public registerApplicationCommands(registry: Command.Registry) {

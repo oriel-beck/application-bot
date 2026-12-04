@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { generateAboutEmbed } from '@lib/command-utils/about/about.utils.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
@@ -8,9 +9,7 @@ import { Command } from '@sapphire/framework';
 })
 export class SlashCommand extends Command {
   public async chatInputRun(interaction: Command.ChatInputCommandInteraction) {
-    return interaction.reply({
-      embeds: generateAboutEmbed()
-    });
+    return interaction.reply(v2Message(generateAboutEmbed()));
   }
 
   public registerApplicationCommands(registry: Command.Registry) {

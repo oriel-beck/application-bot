@@ -1,3 +1,4 @@
+import { Card, text, v2Edit, v2Message } from '@lib/components-v2.js';
 import {
   generateApplicationComponents,
   generateApplicationEmbed
@@ -37,11 +38,13 @@ export class DoneButtonHandler extends InteractionHandler {
       });
     }
 
-    const pendingApp = await pendingChannel.send({
-      content: `Application from ${interaction.user}`,
-      embeds: await generateApplicationEmbed(getApp!),
-      components: generateApplicationComponents(getApp!)
-    });
+    const pendingApp = await pendingChannel.send(
+      v2Message([
+        text(`Application from ${interaction.user}`),
+        ...(await generateApplicationEmbed(getApp!)),
+        ...generateApplicationComponents(getApp!)
+      ])
+    );
 
     if (!pendingApp) {
       return interaction.editReply({
@@ -56,16 +59,9 @@ export class DoneButtonHandler extends InteractionHandler {
       content: 'Successfully sent application for review.'
     });
 
-    return interaction.message.edit({
-      content: '',
-      embeds: [
-        {
-          title: 'Application has been sent.',
-          color: Colors.Green
-        }
-      ],
-      components: []
-    });
+    return interaction.message
+      .edit(v2Edit([new Card().setTitle('Application has been sent.').setColor(Colors.Green)]))
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

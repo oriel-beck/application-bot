@@ -41,14 +41,14 @@ describe('buildReingestResultEmbed', () => {
   };
 
   it('lists new functions and no warning on success', () => {
-    const json = buildReingestResultEmbed(outcome).toJSON();
+    const json = buildReingestResultEmbed(outcome).toData();
     const names = json.fields?.map((f) => f.name);
     expect(names).toEqual(['Chunks', 'Caches', 'New functions']);
     expect(json.description).toContain('1m 15s');
   });
 
   it('warns when the function list file could not be written', () => {
-    const json = buildReingestResultEmbed({ ...outcome, savedFunctionIndex: false }).toJSON();
+    const json = buildReingestResultEmbed({ ...outcome, savedFunctionIndex: false }).toData();
     expect(json.fields?.map((f) => f.name)).toContain('Warning');
   });
 });

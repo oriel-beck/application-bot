@@ -1,3 +1,4 @@
+import { text, v2Edit } from '@lib/components-v2.js';
 import {
   generateApplicationListComponents,
   generateApplicationListEmbed
@@ -51,11 +52,7 @@ export class ApplicationListDirPageHandler extends InteractionHandler {
 
     const allApps = await this.container.applications.getAll(state).catch(() => null);
     if (!allApps?.length) {
-      return interaction.update({
-        content: 'No applications in this state (or failed to load).',
-        embeds: [],
-        components: []
-      });
+      return interaction.update(v2Edit([text('No applications in this state (or failed to load).')])).catch(() => null);
     }
 
     const totalCount = allApps.length;
@@ -63,14 +60,18 @@ export class ApplicationListDirPageHandler extends InteractionHandler {
     const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
     const safePage = Math.min(pageIndex, totalPages - 1);
 
-    return interaction.update({
-      embeds: generateApplicationListEmbed(totalCount, state, {
-        pageIndex: safePage,
-        perPage,
-        totalPages
-      }),
-      components: generateApplicationListComponents(allApps, state, safePage, totalCount)
-    });
+    return interaction
+      .update(
+        v2Edit([
+          ...generateApplicationListEmbed(totalCount, state, {
+            pageIndex: safePage,
+            perPage,
+            totalPages
+          }),
+          ...generateApplicationListComponents(allApps, state, safePage, totalCount)
+        ])
+      )
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

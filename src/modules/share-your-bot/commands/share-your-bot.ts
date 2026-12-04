@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import {
   generateStickyMessageComponents,
   generateStickyMessageEmbed
@@ -35,10 +36,9 @@ export class SlashCommand extends Subcommand {
       await shareBotChannel.messages.delete(oldMessage).catch(() => null);
     }
 
-    const newMessage = await shareBotChannel.send({
-      embeds: generateStickyMessageEmbed(),
-      components: generateStickyMessageComponents()
-    });
+    const newMessage = await shareBotChannel.send(
+      v2Message([...generateStickyMessageEmbed(), ...generateStickyMessageComponents()])
+    );
 
     await this.container.cooldown.setMessage(newMessage.id);
 

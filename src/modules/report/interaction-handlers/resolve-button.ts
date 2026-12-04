@@ -2,7 +2,8 @@ import { ReportCustomIDs } from '@lib/constants/custom-ids.js';
 import { hasRole } from '@lib/precondition-util.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { EmbedBuilder, type ButtonInteraction, Colors, MessageFlags } from 'discord.js';
+import { buildResolvedReport } from '@lib/command-utils/report/report.util.js';
+import { type ButtonInteraction, MessageFlags } from 'discord.js';
 
 @ApplyOptions<InteractionHandler.Options>({
   interactionHandlerType: InteractionHandlerTypes.Button
@@ -16,14 +17,7 @@ export class ReportModalHandler extends InteractionHandler {
       });
     }
 
-    const originEmbed = new EmbedBuilder(interaction.message.embeds[0].data);
-    originEmbed.setColor(Colors.Green);
-
-    return interaction.update({
-      embeds: [originEmbed],
-      components: [],
-      content: `Resolved by ${interaction.user}.`
-    });
+    return interaction.update(buildResolvedReport(interaction.message, interaction.user)).catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

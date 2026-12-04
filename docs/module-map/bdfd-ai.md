@@ -75,8 +75,8 @@ Mention and reply-to-bot only. Turns are stored in PostgreSQL (`ai_conversation_
 
 Custom IDs: `AiConversationCustomIDs`, `CheckCodeCustomIDs`, `SimulateCustomIDs` (rendered simulated components use `sim:out:*`, always disabled) in `src/lib/constants/custom-ids.ts`.
 Simulate utils: `src/lib/command-utils/bdfd-ai/simulate.utils.ts` (modal, context building, `SimResult` → embeds/components within Discord limits, fallback if Discord rejects the payload). Interpreter: `src/lib/bdscript-sim/` (`interpreter.ts` blocks/evaluation, `functions.ts` handler table, `arguments.ts` schema checks, `conditions.ts`, `calculate.ts` — a parser, never `eval`).  
-Check-code utils: `src/lib/command-utils/bdfd-ai/check-code.utils.ts` (modal, code-fence extraction, result embed).
-Search utils: `src/lib/command-utils/bdfd-ai/search.utils.ts` (autocomplete choices/pick round-trip, result embed).
+Check-code utils: `src/lib/command-utils/bdfd-ai/check-code.utils.ts` (modal, code-fence extraction, result card).
+Search utils: `src/lib/command-utils/bdfd-ai/search.utils.ts` (autocomplete choices/pick round-trip, result card; excerpt and lists sized to fit the V2 4000-character limit).
 List UI utils: `src/lib/command-utils/bdfd-ai/list/ai-conversation-list.utils.ts` (`PAGE_SIZE = 8`, First/Prev/page/Next/Last; per-row Reset usage / Delete).
 
 ## Shared lib (`src/lib/bdfd-ai/`)
@@ -87,7 +87,7 @@ List UI utils: `src/lib/command-utils/bdfd-ai/list/ai-conversation-list.utils.ts
 | `ai-command-access.ts`       | Shared channel/role gate for `/ai` and `/search ai`                                                                                                                                                                                 |
 | `wiki-page-index.ts`         | `/search wiki` fuzzy title/heading index over wiki chunks (exact > prefix > substring > typo, camelCase-aware); `locate(document)` maps a RAG chunk back to its page; display helpers (link resolution, mdBook anchors, truncation) |
 | `process-request.ts`         | Gates, thinking UI, RAG call, save turns                                                                                                                                                                                            |
-| `response-utils.ts`          | Embeds (footer disclaimer on successful replies); over 4096 chars attach `bdfd-ai-response.txt`                                                                                                                                     |
+| `response-utils.ts`          | V2 cards (footer disclaimer on successful replies); answers over ~3800 chars are attached as `bdfd-ai-response.txt` (shown via a file component)                                                                                    |
 | `rag.service.ts`             | Chroma + OpenAI (`container.rag`); parallel wiki + API retrieval (functions vs callbacks split), post-validation, auto-repair                                                                                                       |
 | `api-function-search.ts`     | Chroma query filtered to `source: bdfd-api`; returns hits with `kind` (`function` / `callback`)                                                                                                                                     |
 | `bdscript-validation.ts`     | BDScript parser (`parseBdscript`: unescaped `]` closes the innermost call, `\;` / `\]` are literal); name, arity and early-`]` checks; `lintBdscript` for `/check-code`; placeholder `]` escaping; edit-distance name suggestions   |

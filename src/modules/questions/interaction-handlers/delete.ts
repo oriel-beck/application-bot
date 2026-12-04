@@ -1,3 +1,4 @@
+import { Card, v2Edit } from '@lib/components-v2.js';
 import { QuestionCustomIDs } from '@lib/constants/custom-ids.js';
 import { hasRole } from '@lib/precondition-util.js';
 import { ApplyOptions } from '@sapphire/decorators';
@@ -34,14 +35,10 @@ export class DeleteButtonHandler extends InteractionHandler {
 
     await interaction.deferUpdate();
 
-    return interaction.update({
-      embeds: [
-        {
-          description: `Deleted question \`${question}\`.`
-        }
-      ],
-      components: []
-    });
+    // deferUpdate() already acknowledged the button, so the message is edited via editReply.
+    return interaction
+      .editReply(v2Edit([new Card().setDescription(`Deleted question \`${question}\`.`)]))
+      .catch(() => null);
   }
 
   public parse(interaction: ButtonInteraction) {

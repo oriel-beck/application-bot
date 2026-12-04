@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import {
   generateStickyMessageComponents,
   generateStickyMessageEmbed
@@ -43,10 +44,9 @@ export class MessageCreateListener extends Listener<typeof Events.MessageCreate>
       await message.channel.messages.delete(oldMessage).catch(() => null);
     }
 
-    const newMessage = await message.channel.send({
-      embeds: generateStickyMessageEmbed(),
-      components: generateStickyMessageComponents()
-    });
+    const newMessage = await message.channel.send(
+      v2Message([...generateStickyMessageEmbed(), ...generateStickyMessageComponents()])
+    );
 
     await this.container.cooldown.setMessage(newMessage.id);
 

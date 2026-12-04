@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import {
   generateQuestionListComponents,
   generateQuestionListEmbed
@@ -79,10 +80,12 @@ export class SlashCommand extends Subcommand {
     const perPage = 25;
     const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
 
-    return interaction.editReply({
-      embeds: generateQuestionListEmbed(list, totalPages > 1 ? { pageIndex, perPage, totalPages } : undefined),
-      components: generateQuestionListComponents(list, pageIndex, totalCount)
-    });
+    return interaction.editReply(
+      v2Message([
+        ...generateQuestionListEmbed(list, totalPages > 1 ? { pageIndex, perPage, totalPages } : undefined),
+        ...generateQuestionListComponents(list, pageIndex, totalCount)
+      ])
+    );
   }
 
   public async edit(interaction: Subcommand.ChatInputCommandInteraction) {
@@ -111,10 +114,12 @@ export class SlashCommand extends Subcommand {
       return interaction.editReply(`Could not fine question \`${id}\`.`);
     }
 
-    return interaction.editReply({
-      embeds: generateQuestionShowEmbed(question.at(0) as unknown as Question),
-      components: generateQuestionShowComponents(question.at(0) as unknown as Question)
-    });
+    return interaction.editReply(
+      v2Message([
+        ...generateQuestionShowEmbed(question.at(0) as unknown as Question),
+        ...generateQuestionShowComponents(question.at(0) as unknown as Question)
+      ])
+    );
   }
 
   public registerApplicationCommands(registry: Subcommand.Registry) {

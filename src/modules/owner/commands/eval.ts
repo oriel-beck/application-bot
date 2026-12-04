@@ -1,3 +1,4 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { Colors, MessageFlags } from 'discord.js';
@@ -60,15 +61,14 @@ export class SlashCommand extends Command {
 
     result = truncateInspectForEmbedDescription(inspect(result, hidden, depth));
 
-    return interaction.editReply({
-      embeds: [
-        {
-          title: error ? 'Error occurred' : 'Result:',
-          description: `${EVAL_CODE_BLOCK_PREFIX}${result}${EVAL_CODE_BLOCK_SUFFIX}`,
-          color: error ? Colors.Red : Colors.Green
-        }
-      ]
-    });
+    return interaction.editReply(
+      v2Message([
+        new Card()
+          .setTitle(error ? 'Error occurred' : 'Result:')
+          .setDescription(`${EVAL_CODE_BLOCK_PREFIX}${result}${EVAL_CODE_BLOCK_SUFFIX}`)
+          .setColor(error ? Colors.Red : Colors.Green)
+      ])
+    );
   }
 
   public registerApplicationCommands(registry: Command.Registry) {

@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { ChannelType, type ModalSubmitInteraction, MessageFlags } from 'discord.js';
@@ -39,10 +40,9 @@ export class ReportModalHandler extends InteractionHandler {
     }
 
     try {
-      await reportChannel.send({
-        embeds: generateReportEmbed(interaction, reportedUser, reason, message),
-        components: generateReportComponents()
-      });
+      await reportChannel.send(
+        v2Message([...generateReportEmbed(interaction, reportedUser, reason, message), ...generateReportComponents()])
+      );
     } catch {
       await interaction.editReply({
         content:

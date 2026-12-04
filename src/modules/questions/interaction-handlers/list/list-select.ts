@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import {
   generateQuestionShowComponents,
   generateQuestionShowEmbed
@@ -39,10 +40,9 @@ export class QuestionListSelectHandler extends InteractionHandler {
 
     const question = row as unknown as Question;
 
-    return interaction.reply({
-      embeds: generateQuestionShowEmbed(question),
-      components: generateQuestionShowComponents(question)
-    });
+    return interaction.reply(
+      v2Message([...generateQuestionShowEmbed(question), ...generateQuestionShowComponents(question)])
+    );
   }
 
   public parse(interaction: StringSelectMenuInteraction) {

@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { generateBlacklistShowEmbed } from '@lib/command-utils/blacklist/show/blacklist-show.util.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
@@ -119,9 +120,7 @@ export class SlashCommand extends Subcommand {
       return interaction.editReply(`${user} is not blacklisted.`);
     }
 
-    return interaction.editReply({
-      embeds: generateBlacklistShowEmbed(select.at(0) as unknown as Blacklist)
-    });
+    return interaction.editReply(v2Message(generateBlacklistShowEmbed(select.at(0) as unknown as Blacklist)));
   }
 
   public registerApplicationCommands(registry: Subcommand.Registry) {

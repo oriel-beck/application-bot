@@ -1,9 +1,9 @@
+import { Card } from '@lib/components-v2.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   Colors,
-  EmbedBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle
@@ -12,9 +12,7 @@ import { QuestionCustomIDs } from '../../../constants/custom-ids.js';
 import type { Question } from '../../../types.js';
 
 export function generateQuestionShowEmbed(question: Question) {
-  return [
-    new EmbedBuilder().setTitle(`Question ${question.id}`).setDescription(question.question).setColor(Colors.Blurple)
-  ];
+  return [new Card().setTitle(`Question ${question.id}`).setDescription(question.question).setColor(Colors.Blurple)];
 }
 
 export function generateQuestionShowComponents(question: Question) {
