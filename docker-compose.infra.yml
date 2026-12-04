@@ -56,7 +56,7 @@ services:
       - infra
 
   chroma:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     restart: unless-stopped
     volumes:
       - chroma_data:/chroma/chroma

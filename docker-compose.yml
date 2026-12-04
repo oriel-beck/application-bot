@@ -56,7 +56,7 @@ services:
       - appbot
 
   chroma:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     restart: unless-stopped
     volumes:
       - chroma_data:/chroma/chroma
@@ -92,10 +92,10 @@ services:
     restart: 'no'
 
   postgres:
-    image: postgres
+    image: postgres:19.0
     restart: unless-stopped
     volumes:
-      - postgres_db:/var/lib/postgresql/data
+      - postgres_db:/var/lib/postgresql
     env_file:
       - .env
     ports:
@@ -107,16 +107,16 @@ services:
       - appbot
 
   redis:
-    image: bitnami/redis
+    # Official image (Bitnami stopped publishing versioned free images). AOF on, as Bitnami had it.
+    image: redis:8.12.0
+    command: ['redis-server', '--appendonly', 'yes']
     restart: unless-stopped
     volumes:
-      - redis_data:/bitnami/redis/data
+      - redis_data:/data
     networks:
       - appbot
     ports:
       - 6379
-    environment:
-      ALLOW_EMPTY_PASSWORD: 'yes'
     depends_on:
       validate:
         condition: service_completed_successfully
