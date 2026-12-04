@@ -1,3 +1,7 @@
+// Must stay: the settings seed below reads `container.config`. Sibling imports with top-level
+// await (config, db) run in parallel, so without this import a fast migrate could reach the seed
+// before the config has loaded and crash on startup.
+import '@lib/config/register.js';
 import { container } from '@sapphire/framework';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pkg from 'pg';
