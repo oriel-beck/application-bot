@@ -20,7 +20,6 @@ DATABASE_URL=postgresql://appbot:*****@postgres:5432/appbot
 POSTGRES_USER=appbot
 POSTGRES_PASSWORD=*****
 POSTGRES_DB=appbot
-PGDATA=/var/lib/postgresql/data/pgdata
 OWNER=YOUR_DISCORD_ID
 REDIS_HOST=redis
 OPENAI_API_KEY=*****

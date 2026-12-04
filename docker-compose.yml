@@ -91,11 +91,10 @@ services:
     restart: 'no'
 
   postgres:
-    # Same major as production (PG17). Changing the major needs a dump/restore of postgres_db.
-    image: postgres:17.12
+    image: postgres:19.0
     restart: unless-stopped
     volumes:
-      - postgres_db:/var/lib/postgresql/data
+      - postgres_db:/var/lib/postgresql
     env_file:
       - .env
     ports:
@@ -108,7 +107,7 @@ services:
 
   redis:
     # Official image (Bitnami stopped publishing versioned free images). AOF on, as Bitnami had it.
-    image: redis:8.12.0-alpine
+    image: redis:8.12.0
     command: ['redis-server', '--appendonly', 'yes']
     restart: unless-stopped
     volumes:
