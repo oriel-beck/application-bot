@@ -1,8 +1,9 @@
+import { Card, V2_TEXT_MAX, v2Message } from '@lib/components-v2.js';
 import { hasRole } from '@lib/precondition-util.js';
 import { parseTipNumber } from '../managers/tip-manager.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ApplicationCommandType, ChatInputCommandInteraction, Colors, EmbedBuilder, MessageFlags } from 'discord.js';
+import { ApplicationCommandType, ChatInputCommandInteraction, Colors, MessageFlags } from 'discord.js';
 
 @ApplyOptions<Command.Options>({
   name: 'tip',
@@ -19,18 +20,18 @@ export class SlashCommand extends Command {
         flags: MessageFlags.Ephemeral
       });
 
+    // V2 caps a message's text at V2_TEXT_MAX; leave room for the title.
+    const maxLength = V2_TEXT_MAX - 100;
     const description =
-      tipMessage.content.length > 4096 ? `${tipMessage.content.slice(0, 4093)}...` : tipMessage.content;
+      tipMessage.content.length > maxLength ? `${tipMessage.content.slice(0, maxLength - 3)}...` : tipMessage.content;
 
-    const embed = new EmbedBuilder()
+    const embed = new Card()
       .setTitle(`Tip #${tip}`)
       .setDescription(description)
       .setColor(Colors.Blurple)
       .setURL(tipMessage.url);
 
-    return interaction.reply({
-      embeds: [embed]
-    });
+    return interaction.reply(v2Message([embed]));
   }
 
   public async contextMenuRun(interaction: Command.ContextMenuCommandInteraction) {

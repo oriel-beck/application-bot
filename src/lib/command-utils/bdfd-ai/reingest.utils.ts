@@ -1,4 +1,5 @@
-import { Colors, EmbedBuilder } from 'discord.js';
+import { Card } from '@lib/components-v2.js';
+import { Colors } from 'discord.js';
 import type { FunctionIndexDiff } from '@lib/bdfd-ai/bdscript-function-index.js';
 import type { ReingestOutcome } from '@lib/bdfd-ai/reingest.js';
 
@@ -25,16 +26,16 @@ export function formatDiffSummary(diff: FunctionIndexDiff): string {
   return `**+${diff.added.length}** new, **−${diff.removed.length}** removed`;
 }
 
-export function buildReingestProgressEmbed(status: string, startedAt: number, now = Date.now()): EmbedBuilder {
-  return new EmbedBuilder()
+export function buildReingestProgressEmbed(status: string, startedAt: number, now = Date.now()): Card {
+  return new Card()
     .setTitle(EMBED_TITLE)
     .setColor(Colors.Blurple)
     .setDescription(`${status}\n-# Running for ${formatDuration(now - startedAt)}`);
 }
 
-export function buildReingestResultEmbed(outcome: ReingestOutcome): EmbedBuilder {
+export function buildReingestResultEmbed(outcome: ReingestOutcome): Card {
   const { stats, diff, reload } = outcome;
-  const embed = new EmbedBuilder()
+  const embed = new Card()
     .setTitle(EMBED_TITLE)
     .setColor(reload.ready && outcome.savedFunctionIndex ? Colors.Green : Colors.Yellow)
     .setDescription(`Done in ${formatDuration(outcome.durationMs)}. The bot is using the new data now.`)
@@ -71,8 +72,8 @@ export function buildReingestResultEmbed(outcome: ReingestOutcome): EmbedBuilder
   return embed;
 }
 
-export function buildReingestErrorEmbed(message: string): EmbedBuilder {
-  return new EmbedBuilder()
+export function buildReingestErrorEmbed(message: string): Card {
+  return new Card()
     .setTitle(EMBED_TITLE)
     .setColor(Colors.Red)
     .setDescription(

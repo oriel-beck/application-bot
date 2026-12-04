@@ -22,10 +22,7 @@ export class CheckCodeCommand extends Command {
       return interaction.showModal(buildCheckCodeModal());
     }
 
-    return interaction.reply({
-      ...buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex),
-      flags: MessageFlags.Ephemeral
-    });
+    return interaction.reply(buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex));
   }
 
   public async contextMenuRun(interaction: Command.ContextMenuCommandInteraction) {
@@ -39,10 +36,7 @@ export class CheckCodeCommand extends Command {
       });
     }
 
-    return interaction.reply({
-      ...buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex),
-      flags: MessageFlags.Ephemeral
-    });
+    return interaction.reply(buildCheckCodeResult(code, this.container.rag.bdscriptFunctionIndex));
   }
 
   public registerApplicationCommands(registry: Command.Registry) {

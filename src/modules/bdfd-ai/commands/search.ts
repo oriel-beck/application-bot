@@ -1,3 +1,4 @@
+import { v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
 import { MessageFlags, type AutocompleteInteraction } from 'discord.js';
@@ -45,16 +46,16 @@ export class SearchCommand extends Subcommand {
 
     const picked = resolvePickedResult(query, index);
     if (picked) {
-      return interaction.reply({ embeds: [buildSearchResultEmbed(picked, [], index)] });
+      return interaction.reply(v2Message([buildSearchResultEmbed(picked, [], index)]));
     }
 
     await interaction.deferReply();
     const hits = await this.findPages(query, kind);
     const [best, ...others] = hits;
     if (!best) {
-      return interaction.editReply({ embeds: [buildNoResultsEmbed(query)] });
+      return interaction.editReply(v2Message([buildNoResultsEmbed(query)]));
     }
-    return interaction.editReply({ embeds: [buildSearchResultEmbed(best, others, index)] });
+    return interaction.editReply(v2Message([buildSearchResultEmbed(best, others, index)]));
   }
 
   public async ai(interaction: Subcommand.ChatInputCommandInteraction) {

@@ -1,8 +1,9 @@
 import type { Container } from '@sapphire/pieces';
 import type { Command } from '@sapphire/framework';
-import type { InteractionReplyOptions, Message, MessageEditOptions, MessageReplyOptions } from 'discord.js';
+import type { Message } from 'discord.js';
 import type { AiReplyPayload } from './response-utils.js';
 import {
+  aiCardPayload,
   buildBusyEmbed,
   buildDisabledEmbed,
   buildRateLimitEmbed,
@@ -37,36 +38,26 @@ type EditableMessage = {
   edit: (options: AiReplyPayload) => Promise<unknown>;
 };
 
-function toInteractionReply(options: AiReplyPayload): InteractionReplyOptions {
-  return {
-    ...(options.content != null ? { content: options.content } : {}),
-    embeds: options.embeds,
-    files: options.files,
-    components: options.components,
-    allowedMentions: options.allowedMentions
-  };
-}
-
 async function replyInteraction(interaction: Command.ChatInputCommandInteraction, options: AiReplyPayload) {
   if (interaction.deferred || interaction.replied) {
     await interaction.editReply(options).catch(() => null);
   } else {
-    await interaction.reply(toInteractionReply(options)).catch(() => null);
+    await interaction.reply(options).catch(() => null);
   }
 }
 
 async function createThinkingSurface(source: AiRequestSource): Promise<EditableMessage | null> {
   if (source.type === 'message') {
-    const thinking: MessageReplyOptions = { embeds: [buildThinkingEmbed(THINKING_STATUSES[0]!)] };
+    const thinking = aiCardPayload(buildThinkingEmbed(THINKING_STATUSES[0]!));
     const msg = await source.message.reply(thinking).catch(() => null);
     if (!msg) return null;
     return {
-      edit: (options) => msg.edit(options as MessageEditOptions)
+      edit: (options) => msg.edit(options)
     };
   }
 
   await source.interaction.deferReply();
-  await source.interaction.editReply({ embeds: [buildThinkingEmbed(THINKING_STATUSES[0]!)] }).catch(() => null);
+  await source.interaction.editReply(aiCardPayload(buildThinkingEmbed(THINKING_STATUSES[0]!))).catch(() => null);
 
   return {
     edit: (options) => source.interaction.editReply(options)
@@ -78,7 +69,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
 
   const settings = await container.settings.get(container.config.guild).catch(() => null);
   if (!ignoreAiEnabled && !settings?.at(0)?.aiEnabled) {
-    const payload = { embeds: [buildDisabledEmbed()] };
+    const payload = aiCardPayload(buildDisabledEmbed());
     if (source.type === 'message') {
       await source.message.reply(payload).catch(() => null);
     } else {
@@ -91,7 +82,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     const gate = await container.aiRate.canRespond(channelId);
     if (!gate.ok) {
       const embed = gate.reason === 'busy' ? buildBusyEmbed() : buildRateLimitEmbed(gate.limit);
-      const payload = { embeds: [embed] };
+      const payload = aiCardPayload(embed);
       if (source.type === 'message') {
         await source.message.reply(payload).catch(() => null);
       } else {
@@ -102,7 +93,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
   }
 
   if (!container.rag.isReady) {
-    const payload = { embeds: [buildUnavailableEmbed()] };
+    const payload = aiCardPayload(buildUnavailableEmbed());
     if (source.type === 'message') {
       await source.message.reply(payload).catch(() => null);
     } else {
@@ -114,7 +105,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
   if (!skipChannelTracking) {
     const acquired = await container.aiRate.setThinking(channelId);
     if (!acquired) {
-      const payload = { embeds: [buildBusyEmbed()] };
+      const payload = aiCardPayload(buildBusyEmbed());
       if (source.type === 'message') {
         await source.message.reply(payload).catch(() => null);
       } else {
@@ -155,7 +146,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     console.error(`[bdfd-ai] question was:\n${userText}`);
     animation.stop();
     const embed = isValidation ? buildValidationFailedEmbed() : buildUnavailableEmbed();
-    await thinkingSurface.edit({ embeds: [embed] }).catch(() => null);
+    await thinkingSurface.edit(aiCardPayload(embed)).catch(() => null);
     await container.aiConversation
       .recordFailure({
         channelId,

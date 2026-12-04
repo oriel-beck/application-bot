@@ -2,15 +2,14 @@ import {
   ActionRowBuilder,
   AttachmentBuilder,
   Colors,
-  EmbedBuilder,
   ModalBuilder,
   TextInputBuilder,
-  TextInputStyle,
-  type InteractionReplyOptions
+  TextInputStyle
 } from 'discord.js';
 import type { BdscriptFunctionIndex } from '@lib/bdfd-ai/bdscript-function-index.js';
 import { lintBdscript, type BdscriptDiagnostic } from '@lib/bdfd-ai/bdscript-validation.js';
 import { DISCORD_EMBED_DESCRIPTION_MAX } from '@lib/bdfd-ai/response-utils.js';
+import { Card, fileComponent, v2Message } from '@lib/components-v2.js';
 import { CheckCodeCustomIDs } from '@lib/constants/custom-ids.js';
 
 /** Discord's max length for a paragraph text input. */
@@ -46,50 +45,45 @@ function formatDiagnostic(diagnostic: BdscriptDiagnostic): string {
   return `**Line ${diagnostic.line}:${diagnostic.column}** — ${diagnostic.message}`;
 }
 
-/** Embed (plus a .txt attachment if the report is too long) listing every problem found in `code`. */
+/** Private V2 reply (plus a .txt attachment if the report is too long) listing every problem found in `code`. */
 export function buildCheckCodeResult(
   code: string,
   index: BdscriptFunctionIndex
-): Pick<InteractionReplyOptions, 'embeds' | 'files'> {
-  const embed = new EmbedBuilder().setTitle('BDScript check');
+): ReturnType<typeof v2Message> & { files?: AttachmentBuilder[] } {
+  const card = new Card().setTitle('BDScript check');
+  const reply = (...extra: Parameters<typeof v2Message>[0]) => v2Message([card, ...extra], { ephemeral: true });
 
   if (index.size === 0) {
-    return {
-      embeds: [
-        embed
-          .setColor(Colors.Grey)
-          .setDescription('The BDScript function list is unavailable right now. Try again later.')
-      ]
-    };
+    card.setColor(Colors.Grey).setDescription('The BDScript function list is unavailable right now. Try again later.');
+    return reply();
   }
 
   const diagnostics = lintBdscript(code, index);
   if (!diagnostics.length) {
-    return {
-      embeds: [
-        embed
-          .setColor(Colors.Green)
-          .setDescription(
-            'No problems found. This checks function names, argument counts and `;` / `]` escaping only — ' +
-              'it does not run your code.'
-          )
-      ]
-    };
+    card
+      .setColor(Colors.Green)
+      .setDescription(
+        'No problems found. This checks function names, argument counts and `;` / `]` escaping only — ' +
+          'it does not run your code.'
+      );
+    return reply();
   }
 
   const header = `Found **${diagnostics.length}** problem(s):\n\n`;
   const body = diagnostics.map(formatDiagnostic).join('\n');
-  embed.setColor(Colors.Red);
+  card.setColor(Colors.Red);
 
   if (header.length + body.length <= DISCORD_EMBED_DESCRIPTION_MAX) {
-    return { embeds: [embed.setDescription(header + body)] };
+    card.setDescription(header + body);
+    return reply();
   }
 
   const notice = `\n\n…full report attached as \`${ATTACHMENT_FILENAME}\`.`;
   const preview = body.slice(0, DISCORD_EMBED_DESCRIPTION_MAX - header.length - notice.length);
   const plain = diagnostics.map((d) => `Line ${d.line}:${d.column} — ${d.message}`).join('\n');
+  card.setDescription(header + preview.slice(0, preview.lastIndexOf('\n') + 1) + notice);
   return {
-    embeds: [embed.setDescription(header + preview.slice(0, preview.lastIndexOf('\n') + 1) + notice)],
+    ...reply(fileComponent(ATTACHMENT_FILENAME)),
     files: [new AttachmentBuilder(Buffer.from(plain, 'utf-8'), { name: ATTACHMENT_FILENAME })]
   };
 }

@@ -1,6 +1,7 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import type { ActionRowBuilder, AnyThreadChannel, ButtonBuilder, EmbedBuilder } from 'discord.js';
+import type { ActionRowBuilder, AnyThreadChannel, ButtonBuilder } from 'discord.js';
 import { generateHelpPayload, getForumPostKind, storeForumHelpMessageId, storeForumTags } from '../post-util.js';
 
 @ApplyOptions<Listener.Options>({
@@ -20,15 +21,12 @@ export class PostCreateListener extends Listener<typeof Events.ThreadCreate> {
   }
 }
 
-async function retryMessage(channel: AnyThreadChannel, embed: EmbedBuilder, row: ActionRowBuilder<ButtonBuilder>) {
+async function retryMessage(channel: AnyThreadChannel, embed: Card, row: ActionRowBuilder<ButtonBuilder>) {
   let attempts = 0;
   return await retry();
   async function retry() {
     return await channel
-      .send({
-        embeds: [embed],
-        components: [row]
-      })
+      .send(v2Message([embed, row]))
       .then(async (message) => {
         await storeForumHelpMessageId(channel.id, message.id);
         return message;

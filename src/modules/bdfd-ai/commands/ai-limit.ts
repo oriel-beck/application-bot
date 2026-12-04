@@ -1,6 +1,7 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ChannelType, EmbedBuilder, MessageFlags } from 'discord.js';
+import { ChannelType, MessageFlags } from 'discord.js';
 import { DEFAULT_AI_LIMIT } from '../managers/ai-rate.manager.js';
 
 @ApplyOptions<Command.Options>({
@@ -31,13 +32,13 @@ export class AiLimitCommand extends Command {
       const usage = await this.container.aiRate.getUsage(channelId);
       const custom = limit !== DEFAULT_AI_LIMIT;
 
-      const embed = new EmbedBuilder()
+      const embed = new Card()
         .setTitle('AI limit')
         .setDescription(
           `Channel: <#${channelId}>\nUsage: **${usage}** / **${limit}**${custom ? ' (custom limit)' : ' (default)'}`
         );
 
-      return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+      return interaction.reply(v2Message([embed], { ephemeral: true }));
     }
 
     if (action === 'reset-usage') {

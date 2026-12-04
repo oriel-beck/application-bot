@@ -1,9 +1,9 @@
+import { Card } from '@lib/components-v2.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   Colors,
-  EmbedBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder
 } from 'discord.js';
@@ -30,7 +30,7 @@ export function generateApplicationListEmbed(
     const end = Math.min(count, (opts.pageIndex + 1) * opts.perPage);
     extra = `\n\n**Page ${opts.pageIndex + 1}** of **${opts.totalPages}** — showing **${start}–${end}**.`;
   }
-  return [new EmbedBuilder().setTitle('Application list').setDescription(`${base}${extra}`).setColor(Colors.Aqua)];
+  return [new Card().setTitle('Application list').setDescription(`${base}${extra}`).setColor(Colors.Aqua)];
 }
 
 export function generateApplicationListComponents(

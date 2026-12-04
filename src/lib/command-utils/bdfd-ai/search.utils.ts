@@ -1,4 +1,5 @@
-import { Colors, EmbedBuilder, type APIApplicationCommandOptionChoice } from 'discord.js';
+import { Card } from '@lib/components-v2.js';
+import { Colors, type APIApplicationCommandOptionChoice } from 'discord.js';
 import { WIKI_BASE_URL } from '@lib/bdfd-ai/wiki-ingest.js';
 import {
   sectionUrl,
@@ -11,8 +12,9 @@ import {
 /** Autocomplete values for a picked result: `page:<file>` or `page:<file>#<section index>`. */
 const PICK_PREFIX = 'page:';
 const CHOICE_MAX = 100;
-const EXCERPT_MAX = 2500;
-const FIELD_VALUE_MAX = 1024;
+/** V2 caps a message at 4000 characters of text: excerpt + two lists + title/footer must fit. */
+const EXCERPT_MAX = 2000;
+const FIELD_VALUE_MAX = 800;
 const MAX_PAGE_SECTIONS = 10;
 export const SEARCH_RESULT_LIMIT = 6;
 
@@ -72,18 +74,14 @@ function pageSectionsField(page: WikiPage, current: number): string {
   return fieldLines(lines);
 }
 
-/** Embed for the best hit (its section text) plus links to the other results. */
-export function buildSearchResultEmbed(
-  best: WikiSearchHit,
-  others: WikiSearchHit[],
-  index: WikiPageIndex
-): EmbedBuilder {
+/** Card for the best hit (its section text) plus links to the other results. */
+export function buildSearchResultEmbed(best: WikiSearchHit, others: WikiSearchHit[], index: WikiPageIndex): Card {
   const { page } = best;
   const sectionIndex = best.sectionIndex ?? 0;
   const excerpt = truncateMarkdown(index.sectionText(page, sectionIndex), EXCERPT_MAX);
   const url = sectionUrl(page, best.sectionIndex);
 
-  const embed = new EmbedBuilder()
+  const embed = new Card()
     .setColor(Colors.Blurple)
     .setTitle(hitLabel(best).slice(0, 256))
     .setDescription(excerpt || '_This section has no text — open the page for details._')
@@ -104,8 +102,8 @@ export function buildSearchResultEmbed(
   return embed;
 }
 
-export function buildNoResultsEmbed(query: string): EmbedBuilder {
-  return new EmbedBuilder()
+export function buildNoResultsEmbed(query: string): Card {
+  return new Card()
     .setColor(Colors.Grey)
     .setTitle('No wiki pages found')
     .setDescription(

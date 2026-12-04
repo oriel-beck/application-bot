@@ -1,6 +1,7 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import { ChannelType, Colors, EmbedBuilder, type Message } from 'discord.js';
+import { ChannelType, Colors, type Message } from 'discord.js';
 import { resolveChannelAuthorId } from '@lib/bdfd-ai/channel-utils.js';
 import { AI_INTRO_KEY_PREFIX } from '@lib/bdfd-ai/cleanup-channel.js';
 
@@ -29,14 +30,14 @@ export class BdfdAiTicketIntroListener extends Listener<typeof Events.MessageCre
     const recent = await message.channel.messages.fetch({ limit: 20 }).catch(() => null);
     if (recent?.some((m) => m.author.id === botId)) return;
 
-    const embed = new EmbedBuilder()
+    const embed = new Card()
       .setColor(Colors.Blurple)
       .setTitle('BDFD AI')
       .setDescription(
         'Need quick help? Use **`/ai`**, **mention me**, or **reply to this message**.\n\nSend code in ` ``` ` blocks, or use a pastebin / `.txt` link if it is too large.'
       );
 
-    const sent = await message.channel.send({ embeds: [embed] }).catch(() => null);
+    const sent = await message.channel.send(v2Message([embed])).catch(() => null);
     if (sent) {
       await this.container.redis.set(sentKey, '1');
     }

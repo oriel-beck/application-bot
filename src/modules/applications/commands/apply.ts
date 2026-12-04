@@ -1,3 +1,4 @@
+import { text, v2Edit } from '@lib/components-v2.js';
 import { MessageFlags } from 'discord.js';
 import { generateApplyComponents, generateApplyEmbed } from '@lib/command-utils/apply/apply.utils.js';
 import { ApplyOptions } from '@sapphire/decorators';
@@ -37,11 +38,13 @@ export class SlashCommand extends Command {
     }
 
     const edit = await msg
-      .edit({
-        content: `This application will expire <t:${Math.round(Date.now() / 1000) + 2400}:R>`,
-        embeds: generateApplyEmbed(questions[0]!),
-        components: generateApplyComponents([])
-      })
+      .edit(
+        v2Edit([
+          text(`This application will expire <t:${Math.round(Date.now() / 1000) + 2400}:R>`),
+          ...generateApplyEmbed(questions[0]!),
+          ...generateApplyComponents([])
+        ])
+      )
       .catch((err) => console.log(err));
 
     if (!edit) {

@@ -57,7 +57,7 @@ describe('autocomplete choices', () => {
 describe('buildSearchResultEmbed', () => {
   it('shows the section text, links other sections and other results', () => {
     const [best, ...others] = [...index.search('slash commands', 5), ...index.search('var', 5)];
-    const embed = buildSearchResultEmbed(best!, others, index).toJSON();
+    const embed = buildSearchResultEmbed(best!, others, index).toData();
 
     expect(embed.title).toBe('Slash Commands');
     expect(embed.url).toBe('https://wiki.botdesignerdiscord.com/nightly/guides/slashCommands.html');
@@ -68,9 +68,17 @@ describe('buildSearchResultEmbed', () => {
 
   it('shows an API-only function without a link', () => {
     const [hit] = index.search('addActionRow', 1);
-    const embed = buildSearchResultEmbed(hit!, [], index).toJSON();
+    const embed = buildSearchResultEmbed(hit!, [], index).toData();
     expect(embed.url).toBeUndefined();
     expect(embed.description).toBe('**Syntax:** `$addActionRow`');
     expect(embed.footer?.text).toContain('no wiki page yet');
+  });
+});
+
+describe('buildSearchResultEmbed size', () => {
+  it('stays under the Components V2 text limit', async () => {
+    const { V2_TEXT_MAX } = await import('@lib/components-v2.js');
+    const [best, ...others] = [...index.search('slash commands', 5), ...index.search('var', 5)];
+    expect(buildSearchResultEmbed(best!, others, index).textLength()).toBeLessThanOrEqual(V2_TEXT_MAX);
   });
 });

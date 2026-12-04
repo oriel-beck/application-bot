@@ -1,3 +1,4 @@
+import { v2Edit } from '@lib/components-v2.js';
 import { generateApplyComponents, generateApplyEmbed } from '@lib/command-utils/apply/apply.utils.js';
 import { ApplyCustomIDs } from '@lib/constants/custom-ids.js';
 import { Application } from '@lib/types.js';
@@ -24,10 +25,14 @@ export class SelectSelectHandler extends InteractionHandler {
       });
     }
 
-    return interaction.update({
-      embeds: generateApplyEmbed(app!.questions[questionNum], app!.answers[questionNum], questionNum),
-      components: generateApplyComponents(app!.answers, questionNum)
-    });
+    return interaction
+      .update(
+        v2Edit([
+          ...generateApplyEmbed(app!.questions[questionNum], app!.answers[questionNum], questionNum),
+          ...generateApplyComponents(app!.answers, questionNum)
+        ])
+      )
+      .catch(() => null);
   }
 
   public parse(interaction: StringSelectMenuInteraction) {

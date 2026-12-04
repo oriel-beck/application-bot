@@ -1,5 +1,6 @@
+import { Card } from '@lib/components-v2.js';
 import { container } from '@sapphire/framework';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors } from 'discord.js';
 import { ForumCustomIDs } from '@lib/constants/custom-ids.js';
 
 export function isSupportForum(parentChannelId: string | undefined): boolean {
@@ -7,7 +8,7 @@ export function isSupportForum(parentChannelId: string | undefined): boolean {
 }
 
 export function supportResolvedEmbed() {
-  return new EmbedBuilder()
+  return new Card()
     .setTitle('Resolved')
     .setDescription(
       'Your post has been resolved, locked, and archived, if there are additional issues please open a new post.'
@@ -40,7 +41,7 @@ export function generatePostHelpEmbed(appliedTags: string[]) {
     warning =
       'You cannot have a post with multiple topic tags, please use `code error`, `wiki error` or `question` alone, you can add the `complex` tag alongside it if you feel like your issue is complex.';
 
-  const embed = new EmbedBuilder().setTitle('BDFD Post support').setColor(Colors.Blurple);
+  const embed = new Card().setTitle('BDFD Post support').setColor(Colors.Blurple);
   if (warning) embed.setDescription(`⚠️ ${warning}`);
   if (appliedTags.includes(mainTags[0]))
     embed.addFields({
@@ -62,9 +63,8 @@ export function generatePostHelpEmbed(appliedTags: string[]) {
     });
   if (appliedTags.includes(complex))
     embed.setDescription(
-      embed.data.description ||
-        '' +
-          '\nIf you mark your post as **Complex**, this means your code is confusing for an average user to understand. You have a higher chance of not receiving a response, however. If this happens, please make a ticket using </new:806148472058281984>.'
+      (embed.toData().description ?? '') +
+        '\nIf you mark your post as **Complex**, this means your code is confusing for an average user to understand. You have a higher chance of not receiving a response, however. If this happens, please make a ticket using </new:806148472058281984>.'
     );
   embed.addFields({
     name: 'AI assistant',

@@ -1,6 +1,6 @@
+import { Card, v2Message } from '@lib/components-v2.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { EmbedBuilder, MessageFlags } from 'discord.js';
 
 @ApplyOptions<Command.Options>({
   name: 'ai-toggle',
@@ -16,7 +16,7 @@ export class AiToggleCommand extends Command {
 
     await this.container.settings.update(guildId, 'aiEnabled', next);
 
-    const embed = new EmbedBuilder()
+    const embed = new Card()
       .setTitle('BDFD AI')
       .setDescription(
         next
@@ -24,7 +24,7 @@ export class AiToggleCommand extends Command {
           : 'AI assistant is now **disabled**. Existing conversations are kept in the database.'
       );
 
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    return interaction.reply(v2Message([embed], { ephemeral: true }));
   }
 
   public registerApplicationCommands(registry: Command.Registry) {
