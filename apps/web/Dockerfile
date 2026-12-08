@@ -15,7 +15,7 @@ RUN yarn install --immutable
 
 FROM installer AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
-# Optional: invite link shown to people who aren't in the BDFD server.
+# Optional: overrides the invite link shown to people who aren't in the BDFD server.
 ARG NEXT_PUBLIC_DISCORD_INVITE=
 ENV NEXT_PUBLIC_DISCORD_INVITE=$NEXT_PUBLIC_DISCORD_INVITE
 COPY apps/web apps/web

@@ -16,8 +16,10 @@ const LOGIN_ERRORS: Record<string, string> = {
   cancelled: 'The sign-in was cancelled.'
 };
 
-/** Invite to the BDFD server, shown to non-members (build-time `NEXT_PUBLIC_DISCORD_INVITE`). */
-export const DISCORD_INVITE = process.env.NEXT_PUBLIC_DISCORD_INVITE ?? '';
+/** Invite to the BDFD server, shown to non-members (build-time `NEXT_PUBLIC_DISCORD_INVITE` overrides it). */
+export const DISCORD_INVITE =
+  process.env.NEXT_PUBLIC_DISCORD_INVITE ||
+  'https://discord.gg/bot-designer-for-discord-official-server-566363823137882154';
 
 type GateProps =
   | { kind: 'loading' }

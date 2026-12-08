@@ -32,4 +32,4 @@ In development `next.config.ts` rewrites `/api/*` to `API_ORIGIN`; in production
 login only works where `PUBLIC_URL` (the API's) matches the browser's origin.
 
 Docker (repo root): `docker compose -f docker-compose.infra.yml --profile web up -d api web` on the VPS.
-Build argument `NEXT_PUBLIC_DISCORD_INVITE` (optional) adds a “Join the BDFD server” button for non-members.
+Non-members get a “Join the BDFD server” button with the official invite; build argument `NEXT_PUBLIC_DISCORD_INVITE` overrides the link.
