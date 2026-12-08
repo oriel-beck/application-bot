@@ -1,0 +1,43 @@
+# Shared Postgres (TimescaleDB). application-bot's database is `appbot`; the BDFD AI website's
+# tables are in its `web` schema. Long-lived data: start before the apps.
+#
+#   docker compose -f deploy/vps/postgres/docker-compose.yml up -d --wait
+#
+# On network `infra` as `postgres`. POSTGRES_PASSWORD (in this folder's .env, not committed) is
+# only read when the data volume is initialised; the live password is the one in the data.
+# Project and volume names are kept from the Nabu deploy this came from, so compose adopts the
+# running container and its data.
+
+name: ai-bot-postgres
+
+networks:
+  infra:
+    external: true
+    name: infra
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.32.2-pg18
+    container_name: ai-bot-postgres
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_USER: bot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/vps/postgres/.env}
+    volumes:
+      # PG18+ images keep data in /var/lib/postgresql/<major>/docker.
+      - postgres_data_pg18:/var/lib/postgresql
+    networks:
+      infra:
+        aliases:
+          - postgres
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bot -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data_pg18:

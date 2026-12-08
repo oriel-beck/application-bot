@@ -1,0 +1,6 @@
+# Sites on this VPS. Containers must be on the `edge` network; Caddy reaches them by name.
+
+# Portainer (manages every container here). Its own login is the only gate: use a strong password.
+portainer.bdfd-ai.duckdns.org {
+	reverse_proxy portainer:9000
+}
