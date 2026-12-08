@@ -58,7 +58,7 @@ export function withCodeRefs(
     const fence = r.code.includes('```') ? '~~~~' : '```';
     return `Saved code "${r.title}" (version ${r.version}):\n${fence}${r.language || 'bdscript'}\n${r.code}\n${fence}`;
   });
-  return `${content}\n\n---\nThe user attached this saved code:\n\n${blocks.join('\n\n')}`;
+  return `${content}\n\n---\nThe user attached this saved code ("@Name" in their message refers to the code named Name):\n\n${blocks.join('\n\n')}`;
 }
 
 /** The answer loop's history: finished turns only, newest `HISTORY_TURNS`, starting with a question. */

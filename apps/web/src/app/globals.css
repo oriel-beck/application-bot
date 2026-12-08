@@ -1032,6 +1032,17 @@ textarea.code,
 .mention-head {
   padding: 6px 10px 4px;
 }
+.bubble .mention {
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent) !important;
+  font-weight: 500;
+  text-decoration: none !important;
+}
+.bubble .mention:hover {
+  text-decoration: underline !important;
+}
 .ref-chips {
   display: flex;
   flex-wrap: wrap;

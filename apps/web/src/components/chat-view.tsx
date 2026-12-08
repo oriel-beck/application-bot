@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, get, patch, post, postStream } from '@/lib/api';
 import { relative, usd } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -83,6 +83,13 @@ export function ChatView() {
   } | null>(null);
   /** Saved code attached to the next question with @. */
   const [attached, setAttached] = useState<Attachment[]>([]);
+  // An attachment lasts as long as its "@Name" is in the text: deleting the mention detaches it.
+  useEffect(() => {
+    setAttached((all) => {
+      const kept = all.filter((a) => input.includes(`@${a.title}`));
+      return kept.length === all.length ? all : kept;
+    });
+  }, [input]);
   /** The chat this view created and is answering in (don't reload it when the URL changes to it). */
   const ownChat = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -383,7 +390,11 @@ export function ChatView() {
         onChange={setInput}
         attached={attached}
         onAttach={(item) => setAttached((all) => (all.some((a) => a.id === item.id) ? all : [...all, item]))}
-        onDetach={(itemId) => setAttached((all) => all.filter((a) => a.id !== itemId))}
+        onDetach={(itemId) => {
+          const item = attached.find((a) => a.id === itemId);
+          if (item) setInput((text) => removeMention(text, item.title));
+          setAttached((all) => all.filter((a) => a.id !== itemId));
+        }}
         onSend={() => send(input)}
         onStop={stop}
         sending={sending}
@@ -421,13 +432,17 @@ function Welcome({ name, onPick, canAsk }: { name: string; onPick: (q: string) =
 
 function MessageView({ message, codeActions }: { message: Message; codeActions: CodeAction[] }) {
   if (message.role === 'user') {
+    // Attachments the text doesn't mention (older messages) are listed under the bubble.
+    const unmentioned = (message.refs ?? []).filter((r) => !message.content.includes(`@${r.title}`));
     return (
       <div className="message user">
         {message.askedByName && <div className="asked-by">Asked by {message.askedByName} on Discord</div>}
-        <div className="bubble">{message.content}</div>
-        {!!message.refs?.length && (
+        <div className="bubble">
+          <WithMentions text={message.content} refs={message.refs ?? []} />
+        </div>
+        {!!unmentioned.length && (
           <div className="ref-chips end">
-            {message.refs.map((r) => (
+            {unmentioned.map((r) => (
               <Link key={r.id} href={`/code/${r.id}`} className="ref-chip" title={`Open ${r.title}`}>
                 <CodeIcon size={13} /> <span>{r.title}</span>
                 {r.version > 0 && <span className="muted">v{r.version}</span>}
@@ -536,7 +551,7 @@ function Composer({
   const detect = (text: string, caret: number) => {
     const before = text.slice(0, caret);
     const m = /(^|\s)@([^@\n]{0,60})$/.exec(before);
-    if (!m) {
+    if (!m || attached.some((a) => m[2]!.startsWith(a.title))) {
       setMention(null);
       return;
     }
@@ -552,13 +567,17 @@ function Composer({
     if (!mention) return;
     const el = area.current;
     const caret = el?.selectionStart ?? value.length;
-    const text = value.slice(0, mention.start) + value.slice(caret);
-    onChange(text);
+    // The mention stays in the text ("update @Ban command and …"); the attachment follows it.
+    const rest = value.slice(caret);
+    const inserted = `@${item.title}${rest.startsWith(' ') ? '' : ' '}`;
+    const text = value.slice(0, mention.start) + inserted + rest;
+    const at = mention.start + inserted.length;
     onAttach({ id: item.id, title: item.title });
+    onChange(text);
     setMention(null);
     requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(mention.start, mention.start);
+      el?.setSelectionRange(at, at);
     });
   };
 
@@ -649,15 +668,6 @@ function Composer({
             if (open && e.key === 'Escape') {
               e.preventDefault();
               setMention(null);
-              return;
-            }
-            if (
-              e.key === 'Backspace' &&
-              attached.length &&
-              e.currentTarget.selectionStart === 0 &&
-              e.currentTarget.selectionEnd === 0
-            ) {
-              onDetach(attached.at(-1)!.id);
               return;
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -854,4 +864,41 @@ function SaveCodeModal({
       </form>
     </Modal>
   );
+}
+
+/** Remove the first "@Name" (and one space after it) from a question. */
+function removeMention(text: string, title: string): string {
+  const at = text.indexOf(`@${title}`);
+  if (at === -1) return text;
+  const end = at + title.length + 1;
+  return (text.slice(0, at) + text.slice(text[end] === ' ' ? end + 1 : end)).replace(/^ +/, '');
+}
+
+/** A question's text with its "@Name" mentions of attached saved code shown as links. */
+function WithMentions({ text, refs }: { text: string; refs: { id: string; title: string; version: number }[] }) {
+  const named = refs.filter((r) => r.title && text.includes(`@${r.title}`));
+  if (!named.length) return <>{text}</>;
+  // Longest names first, so "@Ban command v2" wins over "@Ban command".
+  const byTitle = new Map(named.map((r) => [r.title, r]));
+  const pattern = new RegExp(
+    `@(${[...byTitle.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|')})`,
+    'g'
+  );
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    const ref = byTitle.get(m[1]!)!;
+    parts.push(text.slice(last, m.index));
+    parts.push(
+      <Link key={`${ref.id}-${m.index}`} href={`/code/${ref.id}`} className="mention" title={`Open ${ref.title}`}>
+        @{ref.title}
+      </Link>
+    );
+    last = m.index + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
 }
