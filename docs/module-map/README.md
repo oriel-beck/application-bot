@@ -2,6 +2,8 @@
 
 This folder contains one Markdown file per **enabled** Sapphire module under `src/modules/`, as registered in `src/index.ts` (`enabledModules`).
 
+Paths are relative to the bot workspace `apps/bot/` unless they start with `packages/` (the shared AI core, `packages/bdfd-core/`). See `AGENTS.md` → Monorepo layout.
+
 | Module         | Map file                                 |
 | -------------- | ---------------------------------------- |
 | applications   | [applications.md](./applications.md)     |

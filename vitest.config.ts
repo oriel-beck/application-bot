@@ -4,11 +4,13 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
-      // Keep in sync with tsconfig.json `paths` and .swcrc `paths`.
-      '@lib': fileURLToPath(new URL('./src/lib', import.meta.url))
+      // Keep in sync with apps/bot/tsconfig.json `paths` and apps/bot/.swcrc `paths`.
+      '@lib': fileURLToPath(new URL('./apps/bot/src/lib', import.meta.url)),
+      // Tests run the core from source; the package's `exports` point runtime imports at its built `dist/`.
+      '@application-bot/bdfd-core': fileURLToPath(new URL('./packages/bdfd-core/src', import.meta.url))
     }
   },
   test: {
-    include: ['src/**/*.test.ts']
+    include: ['apps/*/src/**/*.test.ts', 'packages/*/src/**/*.test.ts']
   }
 });

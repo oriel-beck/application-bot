@@ -27,7 +27,7 @@ jobs:
         run: yarn install --immutable
 
       - name: Typecheck
-        run: yarn tsc --noEmit
+        run: yarn typecheck
 
       - name: Lint
         run: yarn lint

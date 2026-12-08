@@ -16,7 +16,9 @@ networks:
 services:
   validate:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     env_file:
       - .env
     environment:
@@ -33,7 +35,9 @@ services:
 
   appbot:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     restart: unless-stopped
     env_file:
       - .env
@@ -73,7 +77,9 @@ services:
   ingestor:
     profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     command: ['node', 'src/scripts/ingest-wiki.js']
     env_file:
       - .env

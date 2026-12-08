@@ -8,9 +8,22 @@ This document orients AI coding agents to the **application-bot** (Discord “st
 - **discord.js v14** for the Discord API.
 - **PostgreSQL** via **Drizzle ORM** (`drizzle-orm`, `pg`); migrations live under `drizzle/`.
 - **Redis** (`ioredis`) for auxiliary caching/state where managers use it.
-- **TypeScript** source; **SWC** compiles `src/` → `dist/` (see `package.json` `build` and `Dockerfile`).
+- **TypeScript** source; **SWC** compiles `src/` → `dist/` (see `apps/bot/package.json` `build` and `apps/bot/Dockerfile`).
 
 The bot is oriented around **guild applications** (questions/answers, staff decisions), plus modules for blacklist, questions CRUD, reports, forums, transcripts, utilities, etc.
+
+## Monorepo layout
+
+Yarn workspaces (`package.json` `workspaces`):
+
+| Workspace                    | Path                  | What                                                                                                                                                                                                                                                                           |
+| ---------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@application-bot/bot`       | `apps/bot/`           | The Discord bot (everything below). **Paths in this file and in `docs/module-map/` such as `src/…`, `drizzle/`, `.swcrc` are relative to `apps/bot/`.**                                                                                                                        |
+| `@application-bot/bdfd-core` | `packages/bdfd-core/` | The BDFD AI core, shared with the planned web API: `src/ai/` (RAG answer loop, BDScript parser/validator, function and wiki indexes, ingest, Chroma/OpenAI clients) and `src/sim/` (the BDScript interpreter behind `/simulate`). No Discord, Sapphire or `container` imports. |
+
+- **Importing the core:** `@application-bot/bdfd-core/ai/<file>.js` or `@application-bot/bdfd-core/sim/<file>.js`. Its `exports` map sends `types` to `src/*.ts` (so typecheck needs no build) and runtime imports to the built `dist/*.js`. Vitest aliases the package to `src/` (`vitest.config.ts`).
+- **Bot-side AI glue** stays in `apps/bot/src/lib/bdfd-ai/` (`process-request`, `response-utils`, `channel-utils`, `ai-command-access`, `cleanup-channel`, `history`, `reingest`, `bdfd-ai-register`): anything that touches Discord, Sapphire, `container`, Redis or Postgres. Keep the core free of those.
+- **Repo root** keeps what deployments use: the compose files, `json/` (bind-mounted), `config.json`, `.env`, plus the shared tooling config (`eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `tsconfig.base.json`).
 
 ## How it starts
 
@@ -62,7 +75,7 @@ Config is read asynchronously in `register.ts` and assigned to `container.config
 | `db-register.ts` / `redis-register.ts` | Wire ORM and Redis into `container`.                                                                                                                                                                                                 |
 | `db.utils.ts`                          | SQL string helpers exposed as `genSelect` / `genInsert` / etc. on `BaseManager`; managers in this repo **use Drizzle directly** — these helpers may be unused legacy hooks.                                                          |
 | `managers/base.manager.ts`             | Abstract manager: holds `drizzle`, enforces `create`/`delete`/`get`/`update`, exposes `genSelect` / `genInsert` / `genUpdate` / `genDelete`.                                                                                         |
-| `bdscript-sim/`                        | Pure BDScript interpreter behind `/simulate` (no Discord/network access; see `docs/module-map/bdfd-ai.md`).                                                                                                                          |
+| `bdfd-ai/`                             | Bot-side AI glue (Discord replies, gating, history, re-ingest). The AI core and the `/simulate` interpreter live in `packages/bdfd-core` (see Monorepo layout and `docs/module-map/bdfd-ai.md`).                                     |
 | `command-utils/`                       | Reusable cards/components/helpers for commands and interactions (grouped by domain: `apply/`, `application/`, `question/`, etc.).                                                                                                    |
 | `constants/`                           | e.g. `custom-ids.ts` — Discord `customId` strings as **colon-separated** segments (`apply:…`, `app:…`, `q:…`, `rpt:…`); also **`ForumCustomIDs`** and **`ShareCustomIDs`** for forums / share-your-bot pieces that import this file. |
 | `precondition-util.ts`, `util.ts`      | Shared helpers.                                                                                                                                                                                                                      |
@@ -92,12 +105,13 @@ Global preconditions (e.g. `StaffOnly`, `OwnerOnly`, `ModOnly`, `RequiredRole`, 
 
 ## Build, run, and tooling
 
-- **Install:** Yarn (see `package.json`, `.yarnrc.yml`).
-- **Compile:** `yarn build` — SWC `src` → `dist` per `.swcrc`.
+- **Install:** Yarn workspaces, from the repo root (see `package.json`, `.yarnrc.yml`).
+- **Compile:** `yarn build` (root) builds `packages/bdfd-core` then `apps/bot`, each with SWC `src` → `dist` per its own `.swcrc`.
+- **Typecheck:** `yarn typecheck` (root) runs `tsc --noEmit` for the core and the bot. Shared compiler options are in `tsconfig.base.json`.
 - **Lint / format:** `yarn lint` / `yarn lint:fix` (ESLint flat config in `eslint.config.js`); `yarn format` / `yarn format:check` (Prettier).
-- **Test:** `yarn test` (Vitest, one-shot) / `yarn test:watch`. Test files are colocated as `<module>.test.ts` next to the module they cover (e.g. `bdscript-validation.test.ts`) and excluded from the SWC build output (`.swcrc` `exclude`) so they never ship in the production image. **Rule: new non-trivial pure logic (parsers, validators, formatters — anything with real edge cases) gets unit tests in the same change that introduces it.** CI (`.github/workflows/test.yml`) runs typecheck, lint, format-check, tests, and build on every push/PR to `main`/`v4`.
-- **Docker:** Compose files pull `ghcr.io/oriel-beck/application-bot` from GitHub Container Registry (GitHub Packages). Use `docker compose pull` then `up -d` to run the published image, or `docker compose up --build` to compile from this tree. CI publishes on push to `v4`/`main` and `v*.*.*` tags (`.github/workflows/publish-image.yml`). A `validate` service runs first and fails `up` if `config.json`, required env vars, or question JSON are invalid. `config.json` is bind-mounted at runtime and must not be copied into the image.
-- **Drizzle CLI:** `drizzle-kit` in devDependencies; `drizzle.config.ts` points at `./src/schema.ts`.
+- **Test:** `yarn test` (Vitest, one-shot) / `yarn test:watch`. Test files are colocated as `<module>.test.ts` next to the module they cover (e.g. `bdscript-validation.test.ts`) and excluded from the SWC build output (each `.swcrc` `exclude`) so they never ship in the production image. **Rule: new non-trivial pure logic (parsers, validators, formatters — anything with real edge cases) gets unit tests in the same change that introduces it.** CI (`.github/workflows/test.yml`) runs typecheck, lint, format-check, tests, and build on every push/PR to `main`/`v4`.
+- **Docker:** Compose files pull `ghcr.io/oriel-beck/application-bot` from GitHub Container Registry (GitHub Packages). Use `docker compose pull` then `up -d` to run the published image, or `docker compose up --build` to compile from this tree. The image is built from the **repo root** with `apps/bot/Dockerfile` (it needs the core package); inside it the layout is unchanged (`/app/src`, `/app/json`, `/app/drizzle`). When a workspace is added, copy its `package.json` into the Dockerfile's install stage, or `yarn install --immutable` fails. CI publishes on push to `v4`/`main` and `v*.*.*` tags (`.github/workflows/publish-image.yml`). A `validate` service runs first and fails `up` if `config.json`, required env vars, or question JSON are invalid. `config.json` is bind-mounted at runtime and must not be copied into the image.
+- **Drizzle CLI:** `drizzle-kit` in the bot's devDependencies; run it from `apps/bot/` (`drizzle.config.ts` points at `./src/schema.ts`).
 
 ## JSON assets
 
