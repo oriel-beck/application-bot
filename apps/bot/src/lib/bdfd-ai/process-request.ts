@@ -16,6 +16,7 @@ import {
 } from './response-utils.js';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
 import type { RagMode } from '@application-bot/bdfd-core/ai/rag.service.js';
+import type { BdfdAiChannelKind } from './channel-utils.js';
 
 export type AiRequestSource =
   | { type: 'message'; message: Message<true> }
@@ -32,6 +33,8 @@ export interface ProcessAiRequestOptions {
   skipChannelTracking?: boolean;
   /** Mode prompt on top of the base prompt (default `assistant`; `/search ai` uses `wiki`). */
   mode?: RagMode;
+  /** Set for mention/reply questions in support posts and tickets: the exchange is logged for the web chat. */
+  exchangeLog?: { kind: BdfdAiChannelKind; ownerId: string; title: string };
 }
 
 type EditableMessage = {
@@ -65,7 +68,7 @@ async function createThinkingSurface(source: AiRequestSource): Promise<EditableM
 }
 
 export async function processAiRequest(options: ProcessAiRequestOptions): Promise<void> {
-  const { container, channelId, userText, source, ignoreAiEnabled, skipChannelTracking, mode } = options;
+  const { container, channelId, userText, source, ignoreAiEnabled, skipChannelTracking, mode, exchangeLog } = options;
 
   const settings = await container.settings.get(container.config.guild).catch(() => null);
   if (!ignoreAiEnabled && !settings?.at(0)?.aiEnabled) {
@@ -127,7 +130,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
 
   try {
     const history = skipChannelTracking ? [] : await container.aiConversation.getHistory(channelId);
-    const { answer, sources } = await container.rag.query(userText, history, { mode });
+    const { answer, sources, sourceLinks } = await container.rag.query(userText, history, { mode });
 
     animation.stop();
 
@@ -138,6 +141,23 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
       await container.aiConversation.addExchange(channelId, userText, answer);
       await container.aiConversation.trimChannel(channelId);
       await container.aiRate.incrementUsage(channelId);
+    }
+
+    if (exchangeLog && source.type === 'message') {
+      await container.aiConversation
+        .logExchange({
+          guildId: source.message.guildId,
+          channelId,
+          kind: exchangeLog.kind,
+          title: exchangeLog.title,
+          ownerId: exchangeLog.ownerId,
+          askerId: source.message.author.id,
+          askerName: source.message.member?.displayName ?? source.message.author.displayName,
+          question: userText,
+          answer,
+          sources: sourceLinks
+        })
+        .catch((dbErr: unknown) => console.error('[bdfd-ai] failed to log the exchange for the web chat:', dbErr));
     }
   } catch (err) {
     const userId = source.type === 'message' ? source.message.author.id : source.interaction.user.id;

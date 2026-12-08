@@ -17,6 +17,7 @@ Paths are relative to the bot workspace `apps/bot/` unless they start with `pack
 | utility        | [utility.md](./utility.md)               |
 | share-your-bot | [share-your-bot.md](./share-your-bot.md) |
 | transcripts    | [transcripts.md](./transcripts.md)       |
+| bdfd-ai        | [bdfd-ai.md](./bdfd-ai.md)               |
 
 Shared infrastructure lives under `src/lib/` (client, DB, Redis, command-utils, constants, base managers). See `AGENTS.md` for the runtime loading model.
 

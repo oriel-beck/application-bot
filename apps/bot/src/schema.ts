@@ -1,5 +1,17 @@
 import { relations } from 'drizzle-orm';
-import { bigint, pgEnum, varchar, boolean, pgTable, timestamp, uuid, text, jsonb } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  pgEnum,
+  varchar,
+  boolean,
+  pgTable,
+  timestamp,
+  uuid,
+  text,
+  jsonb,
+  doublePrecision,
+  index
+} from 'drizzle-orm/pg-core';
 
 export const stateEnum = pgEnum('state', ['pending', 'denied', 'accepted', 'deleted', 'active']);
 
@@ -49,6 +61,70 @@ export const aiFailedRequestsTable = pgTable('ai_failed_requests', {
   attempts: jsonb('attempts'),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
 });
+
+/**
+ * Web chat (apps/api) access rules, managed with the owner-only `/ai-access` command. They apply
+ * to the website only, never to the bot's own AI. The API reads these tables.
+ */
+export const aiAccessRoleModeEnum = pgEnum('ai_access_role_mode', ['allow', 'block']);
+
+/** Roles of the main guild: `allow` (if any exist, only members with one may use the site) or `block`. */
+export const aiAccessRolesTable = pgTable('ai_access_roles', {
+  role: bigint('role', { mode: 'bigint' }).primaryKey(),
+  mode: aiAccessRoleModeEnum('mode').notNull(),
+  addedBy: bigint('added_by', { mode: 'bigint' }).notNull(),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+});
+
+export const aiAccessBlockedUsersTable = pgTable('ai_access_blocked_users', {
+  user: bigint('user', { mode: 'bigint' }).primaryKey(),
+  reason: varchar('reason', { length: 500 }),
+  addedBy: bigint('added_by', { mode: 'bigint' }).notNull(),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+});
+
+/**
+ * Usage limits in USD. `role` 0 is the default for everyone; otherwise a role of the main guild
+ * (a member gets the most generous limit among their roles and the default).
+ */
+export const aiAccessLimitsTable = pgTable('ai_access_limits', {
+  role: bigint('role', { mode: 'bigint' }).primaryKey(),
+  sessionUsd: doublePrecision('session_usd').notNull(),
+  weeklyUsd: doublePrecision('weekly_usd').notNull(),
+  addedBy: bigint('added_by', { mode: 'bigint' }).notNull(),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+});
+
+export const aiExchangeKindEnum = pgEnum('ai_exchange_kind', ['support_thread', 'intl_thread', 'ticket']);
+
+/**
+ * Answered mention/reply questions in support posts and tickets (not `/ai`), so the web chat can
+ * import them for the post's owner and the asker. Unlike `ai_conversation_turns`, the channel
+ * sweep doesn't touch it; rows never imported are deleted after 30 days.
+ */
+export const aiExchangeLogTable = pgTable(
+  'ai_exchange_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    guild: bigint('guild', { mode: 'bigint' }).notNull(),
+    channel: bigint('channel', { mode: 'bigint' }).notNull(),
+    kind: aiExchangeKindEnum('kind').notNull(),
+    /** Thread or channel name when the question was asked. */
+    title: text('title').notNull(),
+    owner: bigint('owner', { mode: 'bigint' }).notNull(),
+    asker: bigint('asker', { mode: 'bigint' }).notNull(),
+    /** The asker's display name, for "asked by" in the owner's copy. */
+    askerName: text('asker_name').notNull(),
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+    /** `{ title, url }[]` wiki pages shown under the answer. */
+    sources: jsonb('sources').notNull().default([]),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    /** Set by the web API once it has copied the exchange into a user's chats. */
+    importedAt: timestamp('imported_at', { mode: 'date' })
+  },
+  (t) => [index('ai_exchange_log_owner_idx').on(t.owner), index('ai_exchange_log_asker_idx').on(t.asker)]
+);
 
 export const questionsTable = pgTable('questions', {
   id: uuid('id').primaryKey().notNull(),

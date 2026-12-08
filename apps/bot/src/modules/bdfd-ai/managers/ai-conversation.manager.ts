@@ -1,6 +1,8 @@
 import { BaseManager } from '@lib/managers/base.manager.js';
-import { asc, count, desc, eq, lt, max } from 'drizzle-orm';
-import { aiConversationTurnsTable, aiFailedRequestsTable } from '../../../schema.js';
+import { and, asc, count, desc, eq, isNull, lt, max } from 'drizzle-orm';
+import { aiConversationTurnsTable, aiExchangeLogTable, aiFailedRequestsTable } from '../../../schema.js';
+import type { RagSource } from '@application-bot/bdfd-core/ai/rag.service.js';
+import type { BdfdAiChannelKind } from '@lib/bdfd-ai/channel-utils.js';
 import type { ChatTurn } from '@application-bot/bdfd-core/ai/types.js';
 import type { RejectedAttempt } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
 
@@ -15,6 +17,23 @@ export interface AiFailure {
   reason: 'validation' | 'error';
   error: string;
   attempts?: RejectedAttempt[];
+}
+
+/** Exchanges the web chat never imported are deleted after this. */
+const EXCHANGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A mention/reply exchange in a support post or ticket, for the web chat to import. */
+export interface AiExchange {
+  guildId: string;
+  channelId: string;
+  kind: BdfdAiChannelKind;
+  title: string;
+  ownerId: string;
+  askerId: string;
+  askerName: string;
+  question: string;
+  answer: string;
+  sources: RagSource[];
 }
 
 export interface AiConversationChannelSummary {
@@ -138,6 +157,30 @@ export default class AiConversationManager extends BaseManager {
       reason: failure.reason,
       error: failure.error,
       attempts: failure.attempts ?? null
+    });
+  }
+
+  /** Log an answered exchange for the web chat, and prune old ones it never imported. */
+  public async logExchange(exchange: AiExchange) {
+    await this.drizzle
+      .delete(aiExchangeLogTable)
+      .where(
+        and(
+          isNull(aiExchangeLogTable.importedAt),
+          lt(aiExchangeLogTable.createdAt, new Date(Date.now() - EXCHANGE_RETENTION_MS))
+        )
+      );
+    await this.drizzle.insert(aiExchangeLogTable).values({
+      guild: BigInt(exchange.guildId),
+      channel: BigInt(exchange.channelId),
+      kind: exchange.kind,
+      title: exchange.title,
+      owner: BigInt(exchange.ownerId),
+      asker: BigInt(exchange.askerId),
+      askerName: exchange.askerName,
+      question: exchange.question,
+      answer: exchange.answer,
+      sources: exchange.sources
     });
   }
 }
