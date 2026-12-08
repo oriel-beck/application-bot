@@ -18,14 +18,15 @@ describe('eval summaries', () => {
     result('cheap', 'q1', 'passed', 0.001),
     result('cheap', 'q2', 'validation', 0.002),
     result('good', 'q1', 'passed', 0.01, { usage: { ...emptyUsage(), cost: 0.01, repairCost: 0.004 } }),
-    result('good', 'q2', 'passed', 0.02)
+    result('good', 'q2', 'passed', 0.02),
+    result('cheap', 'q3', 'empty', 0.003, { answer: 'I could not generate a response.' })
   ];
 
   it('counts passes, repairs, code answers and cost per model', () => {
     const [cheap, good] = summarize(results);
-    expect(cheap).toMatchObject({ model: 'cheap', questions: 2, passed: 1, repaired: 0, withCode: 1 });
-    expect(cheap!.totalCost).toBeCloseTo(0.003);
-    expect(cheap!.avgCost).toBeCloseTo(0.0015);
+    expect(cheap).toMatchObject({ model: 'cheap', questions: 3, passed: 1, repaired: 0, withCode: 1 });
+    expect(cheap!.totalCost).toBeCloseTo(0.006);
+    expect(cheap!.avgCost).toBeCloseTo(0.002);
     expect(good).toMatchObject({ model: 'good', passed: 2, repaired: 1, withCode: 2, avgSeconds: 2 });
   });
 

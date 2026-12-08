@@ -26,7 +26,14 @@ interface EvalQuestion {
   question: string;
 }
 
-export type EvalOutcome = 'passed' | 'validation' | 'error' | 'timeout';
+/**
+ * `empty`: the loop's fallback text instead of an answer (e.g. a reasoning model spent its whole
+ * token budget thinking). `timeout`: no answer within `QUESTION_TIMEOUT_MS`.
+ */
+export type EvalOutcome = 'passed' | 'empty' | 'validation' | 'error' | 'timeout';
+
+/** What the answer loop returns when the model wrote no text. */
+export const EMPTY_ANSWER = 'I could not generate a response.';
 
 export interface EvalResult {
   model: string;
@@ -64,7 +71,7 @@ export function summarize(results: EvalResult[]): ModelSummary[] {
       questions: rows.length,
       passed: rows.filter((r) => r.outcome === 'passed').length,
       repaired: rows.filter((r) => r.usage.repairCost > 0).length,
-      withCode: rows.filter((r) => r.answer && extractCodeBlocks(r.answer).length > 0).length,
+      withCode: rows.filter((r) => r.outcome === 'passed' && r.answer && extractCodeBlocks(r.answer).length > 0).length,
       avgCost: rows.length ? totalCost / rows.length : 0,
       avgSeconds: rows.length ? rows.reduce((sum, r) => sum + r.ms, 0) / rows.length / 1000 : 0,
       totalCost
@@ -83,7 +90,7 @@ export function formatReport(summaries: ModelSummary[], results: EvalResult[], q
   const lines = [
     '# Model eval',
     '',
-    '"Passed" = the answer\'s code passed validation (after repairs, if any). It does not mean the answer is right: review the answers below.',
+    '"Passed" = a non-empty answer whose code passed validation (after repairs, if any). It does not mean the answer is right: review the answers below. "With code" = passed answers that contain a code block.',
     '',
     '| Model | Passed | Repaired | With code | Avg cost | Avg time | Total cost |',
     '| --- | --- | --- | --- | --- | --- | --- |',
@@ -119,12 +126,14 @@ async function runOne(rag: RagService, model: string, question: EvalQuestion, ma
       maxTokens,
       signal: AbortSignal.timeout(QUESTION_TIMEOUT_MS)
     });
-    return { outcome: 'passed' as const, usage: res.usage, answer: res.answer, ms: Date.now() - started };
+    const outcome: EvalOutcome = res.answer.trim() === EMPTY_ANSWER ? 'empty' : 'passed';
+    return { outcome, usage: res.usage, answer: res.answer, ms: Date.now() - started };
   } catch (err) {
     const outcome: EvalOutcome =
       err instanceof BdscriptValidationError
         ? 'validation'
-        : err instanceof Error && err.name === 'TimeoutError'
+        : // Only our timeout aborts requests; the OpenAI SDK reports it as "Request was aborted."
+          err instanceof Error && (err.name === 'TimeoutError' || /aborted/i.test(err.message))
           ? 'timeout'
           : 'error';
     const lastAttempt = err instanceof BdscriptValidationError ? err.attempts?.at(-1)?.answer : undefined;
