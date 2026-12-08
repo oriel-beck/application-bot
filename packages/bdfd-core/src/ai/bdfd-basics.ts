@@ -44,6 +44,12 @@ Wiki also accepts \`%{-SEMICOL-}%\` / \`%ESCAPED%\` (same as \`\\;\` / \`\\]\`);
 ### User input after the trigger
 - \`$message\` — full message text **after** the trigger (e.g. \`!say hello\` → \`hello\`).
 - For splitting into words/args, use wiki functions such as \`$textSplit\` / \`$splitText\` — do not invent placeholders.
+- \`$message[n]\` — the n-th word of the message (\`$message[>]\` = the last one).
+
+### Slash command options
+- Read an option's value with \`$message[option name]\` (wiki: Slash Commands » Retrieving value from options). For a command that works both as a slash and a normal command: \`$message[arg number;option name]\`.
+- **\`$interactionData\` never returns option values.** It only returns details about the interaction itself — its \`id\`, \`applicationID\`, \`type\`, \`locale\`, \`guildLocale\`, \`appPermissions\`, \`context\`, \`installType\`, \`targetID\` or \`commandType\`. Don't use it to read arguments or options.
+- \`$mentioned\`, \`$mentionedChannels\` and \`$mentionedRoles\` don't work in slash commands; read a user/channel/role option with \`$message[option name]\` (it returns the ID).
 
 ### Reply field behavior
 - Plain text and \`$function\` output in the **reply message field** is what Discord sends — that **is** the bot's response.
@@ -57,6 +63,7 @@ Wiki also accepts \`%{-SEMICOL-}%\` / \`%ESCAPED%\` (same as \`\\;\` / \`\\]\`);
 - Putting \`$onJoined[...]\`, \`$messageContains[...]\`, or any other **callback** inside reply/code → put it in the **Trigger** field only
 - \`$argsCheck[2;... [@user] [amount]]\` (unescaped \`]\`) → \`$argsCheck[2;... [@user\\] [amount\\]]\`
 - Inventing function names from other languages/frameworks (discord.js, Python, etc.)
+- \`$interactionData[...]\` to read a slash command option → \`$message[option name]\`
 
 ### Do not invent (not BDFD)
 - Curly placeholders: \`{args}\`, \`{user}\`, \`{mention}\`, etc.

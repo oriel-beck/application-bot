@@ -379,8 +379,26 @@ function renderNodes(nodes: BdscriptNode[]): string {
 /** `$modifyChannel[...;!unchanged;...]` keeps a field as it is, whatever its type. */
 const UNCHANGED = '!unchanged';
 
+/**
+ * A fixed-choice (`Enum`) argument written as plain text must be one of its choices
+ * (`$interactionData[username]` isn't). Values built with a function call are left alone.
+ */
+function enumProblem(schema: BdfdApiArgument, nodes: BdscriptNode[]): string | null {
+  if (schema.type.trim() !== 'Enum' || !schema.enumData?.length) return null;
+  if (nodes.some((n) => n.type === 'call')) return null;
+  const text = nodes
+    .map((n) => (n.type === 'text' ? n.value : ''))
+    .join('')
+    .trim();
+  if (!text || text === UNCHANGED) return null;
+  if (schema.enumData.some((choice) => choice.toLowerCase() === text.toLowerCase())) return null;
+  return `must be one of: ${schema.enumData.map((c) => `\`${c}\``).join(', ')}`;
+}
+
 /** Why `nodes` can't be a value of `schema`'s type, or null when it can (or the type isn't checkable). */
 function argTypeProblem(schema: BdfdApiArgument, nodes: BdscriptNode[]): string | null {
+  const enumIssue = enumProblem(schema, nodes);
+  if (enumIssue) return enumIssue;
   const shape = LITERAL_SHAPES[schema.type.trim()];
   if (!shape) return null;
 

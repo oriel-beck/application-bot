@@ -313,7 +313,23 @@ describe('findArgTypeIssues', () => {
       variants: [[typed('user ID', 'Snowflake'), typed('+/-Role ID', 'Snowflake', { repeatable: true })]]
     }),
     modifyChannel: rec({ variants: [[typed('Channel ID', 'Snowflake'), typed('Position', 'Integer')]] }),
-    getUserVar: rec({ variants: [[typed('Name', 'String'), typed('User ID', 'String | Snowflake')]] })
+    getUserVar: rec({ variants: [[typed('Name', 'String'), typed('User ID', 'String | Snowflake')]] }),
+    interactionData: rec({
+      variants: [[typed('Property', 'Enum', { enumData: ['id', 'type', 'locale', 'commandType'] })]]
+    }),
+    message: rec()
+  });
+
+  it('flags a fixed-choice argument that is not one of its choices', () => {
+    const [issue] = findArgTypeIssues('$interactionData[username]', index);
+    expect(issue).toMatchObject({ name: 'interactionData', argName: 'Property', value: 'username' });
+    expect(issue!.message).toBe('must be one of: `id`, `type`, `locale`, `commandType`');
+  });
+
+  it('accepts a listed choice, in any case, and values built with a function', () => {
+    expect(findArgTypeIssues('$interactionData[locale]', index)).toEqual([]);
+    expect(findArgTypeIssues('$interactionData[CommandType]', index)).toEqual([]);
+    expect(findArgTypeIssues('$interactionData[$message[1]]', index)).toEqual([]);
   });
 
   it('flags a comparison inside an ID argument', () => {
