@@ -168,6 +168,20 @@ export interface RagServiceOptions {
   maxTokens?: number;
   /** Directory holding `json/bdscript-functions.json` (default: the working directory). */
   dataDir?: string;
+  /**
+   * OpenRouter only (sent as its `reasoning.max_tokens`): caps a reasoning model's thinking on the
+   * forced final answer, and that call's `max_tokens` grows by the same amount, so thinking can't use
+   * up the answer's budget. Unset: no `reasoning` parameter is sent (plain OpenAI rejects it).
+   */
+  finalReasoningTokens?: number;
+}
+
+/** The model wrote no answer, even when asked for a final one (e.g. it spent its budget thinking). */
+export class EmptyAnswerError extends Error {
+  constructor() {
+    super('The model returned an empty answer');
+    this.name = 'EmptyAnswerError';
+  }
 }
 
 /** Progress of one answer, for streaming UIs. */
@@ -542,7 +556,8 @@ export class RagService {
   private async complete(
     messages: ChatMessage[],
     run: AnswerRun,
-    toolChoice: 'auto' | 'none'
+    toolChoice: 'auto' | 'none',
+    reasoningTokens?: number
   ): Promise<CompletionMessage> {
     if (!this.openai) throw new Error('RAG service not ready');
 
@@ -551,8 +566,10 @@ export class RagService {
       messages,
       tools: WIKI_AGENT_TOOLS,
       tool_choice: toolChoice,
-      max_tokens: run.maxTokens,
-      temperature: 0
+      max_tokens: run.maxTokens + (reasoningTokens ?? 0),
+      temperature: 0,
+      // OpenRouter's extension; the OpenAI SDK sends unknown fields as they are.
+      ...(reasoningTokens ? { reasoning: { max_tokens: reasoningTokens } } : {})
     };
 
     if (!run.onEvent) {
@@ -683,7 +700,11 @@ export class RagService {
       const choice = await this.complete(messages, run, 'auto');
 
       if (!choice.tool_calls?.length) {
-        return choice.content?.trim() || 'I could not generate a response.';
+        const answer = choice.content?.trim();
+        if (answer) return answer;
+        // No tools and no text (e.g. a reasoning model thought until its budget ran out): ask for the
+        // final answer with a capped reasoning budget instead.
+        break;
       }
 
       // Text written alongside tool calls is a preamble ("let me check…"), not the answer.
@@ -719,10 +740,13 @@ export class RagService {
         }
       ],
       run,
-      'none'
+      'none',
+      this.options.finalReasoningTokens
     );
 
-    return final.content?.trim() || 'I could not generate a response.';
+    const answer = final.content?.trim();
+    if (!answer) throw new EmptyAnswerError();
+    return answer;
   }
 
   async query(userMessage: string, history: ChatTurn[], options: RagQueryOptions = {}): Promise<RagAnswer> {

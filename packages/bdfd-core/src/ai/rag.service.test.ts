@@ -3,7 +3,13 @@ import type OpenAI from 'openai';
 import type { BdfdApiArgument } from './bdfd-api.js';
 import type { BdscriptFunctionIndex } from './bdscript-function-index.js';
 import { BdscriptValidationError } from './bdscript-validation.js';
-import { RagService, ReasoningDetails, type RagEvent } from './rag.service.js';
+import {
+  EmptyAnswerError,
+  RagService,
+  ReasoningDetails,
+  type RagEvent,
+  type RagServiceOptions
+} from './rag.service.js';
 
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 type Reply = {
@@ -27,8 +33,15 @@ const index: BdscriptFunctionIndex = new Map([
  * `stream: true` it streams each reply in small chunks, splitting tool call arguments across chunks
  * the way the API does.
  */
-function serviceWith(replies: Reply[]) {
-  const requests: { messages: Message[]; tools: boolean; stream: boolean }[] = [];
+function serviceWith(replies: Reply[], options: RagServiceOptions = {}) {
+  const requests: {
+    messages: Message[];
+    tools: boolean;
+    stream: boolean;
+    toolChoice?: string;
+    maxTokens?: number;
+    reasoning?: unknown;
+  }[] = [];
   let n = 0;
   const toolCalls = (reply: Reply) =>
     reply.toolCalls?.map((call, i) => ({
@@ -69,8 +82,22 @@ function serviceWith(replies: Reply[]) {
   const openai = {
     chat: {
       completions: {
-        create: async (params: { messages: Message[]; tools?: unknown; stream?: boolean }) => {
-          requests.push({ messages: structuredClone(params.messages), tools: !!params.tools, stream: !!params.stream });
+        create: async (params: {
+          messages: Message[];
+          tools?: unknown;
+          stream?: boolean;
+          tool_choice?: string;
+          max_tokens?: number;
+          reasoning?: unknown;
+        }) => {
+          requests.push({
+            messages: structuredClone(params.messages),
+            tools: !!params.tools,
+            stream: !!params.stream,
+            toolChoice: params.tool_choice,
+            maxTokens: params.max_tokens,
+            reasoning: params.reasoning
+          });
           const reply = replies[n++];
           if (!reply) throw new Error('unexpected extra model call');
           if (params.stream) return streamReply(reply);
@@ -83,7 +110,7 @@ function serviceWith(replies: Reply[]) {
     }
   };
 
-  const service = new RagService() as unknown as Record<string, unknown>;
+  const service = new RagService(options) as unknown as Record<string, unknown>;
   service.openai = openai;
   service.collection = {};
   service.functionIndex = index;
@@ -253,5 +280,29 @@ describe('ReasoningDetails', () => {
     expect(assistant.reasoning_details).toEqual([
       { type: 'reasoning.text', text: 'Check it.', index: 0, signature: 's' }
     ]);
+  });
+});
+
+describe('RagService empty answers', () => {
+  it('asks for a final answer when a round returns no text and no tools', async () => {
+    const { run, requests } = serviceWith([{ content: '' }, { content: 'Use `$charCount`.' }]);
+    expect(await run()).toBe('Use `$charCount`.');
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.toolChoice).toBe('none');
+    expect(requests[1]!.reasoning).toBeUndefined();
+    expect(requests[1]!.maxTokens).toBe(1024);
+  });
+
+  it('gives the final call a capped reasoning budget when configured', async () => {
+    const { run, requests } = serviceWith([{ content: '' }, { content: 'ok' }], { finalReasoningTokens: 2048 });
+    await run();
+    expect(requests[0]!.reasoning).toBeUndefined();
+    expect(requests[1]!.reasoning).toEqual({ max_tokens: 2048 });
+    expect(requests[1]!.maxTokens).toBe(1024 + 2048);
+  });
+
+  it('throws EmptyAnswerError when the final answer is empty too', async () => {
+    const { run } = serviceWith([{ content: '' }, { content: '  ' }]);
+    await expect(run()).rejects.toBeInstanceOf(EmptyAnswerError);
   });
 });

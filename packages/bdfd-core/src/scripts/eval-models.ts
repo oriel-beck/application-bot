@@ -4,7 +4,7 @@
  *
  *   node packages/bdfd-core/dist/scripts/eval-models.js \
  *     --questions eval/questions.json --models openai/gpt-4o-mini,anthropic/claude-haiku-5.5 [--out eval/report]
- *     [--limit 10] [--concurrency 3] [--max-tokens 4096]
+ *     [--limit 10] [--concurrency 3] [--max-tokens 4096] [--final-reasoning 2048]
  *
  * Needs OPENROUTER_API_KEY, CHROMA_URL, and `json/bdscript-functions.json` in the working directory.
  * `--questions` is a JSON array of `{ "id": string, "question": string }`. Questions from real users
@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import OpenAI from 'openai';
 import { BdscriptValidationError } from '../ai/bdscript-validation.js';
 import { extractCodeBlocks } from '../ai/code-check.js';
-import { RagService, usageOf, type RagUsage } from '../ai/rag.service.js';
+import { EmptyAnswerError, RagService, usageOf, type RagUsage } from '../ai/rag.service.js';
 
 interface EvalQuestion {
   id: string;
@@ -27,13 +27,10 @@ interface EvalQuestion {
 }
 
 /**
- * `empty`: the loop's fallback text instead of an answer (e.g. a reasoning model spent its whole
+ * `empty`: the model wrote no answer (`EmptyAnswerError`, e.g. a reasoning model spent its whole
  * token budget thinking). `timeout`: no answer within `QUESTION_TIMEOUT_MS`.
  */
 export type EvalOutcome = 'passed' | 'empty' | 'validation' | 'error' | 'timeout';
-
-/** What the answer loop returns when the model wrote no text. */
-export const EMPTY_ANSWER = 'I could not generate a response.';
 
 export interface EvalResult {
   model: string;
@@ -126,16 +123,17 @@ async function runOne(rag: RagService, model: string, question: EvalQuestion, ma
       maxTokens,
       signal: AbortSignal.timeout(QUESTION_TIMEOUT_MS)
     });
-    const outcome: EvalOutcome = res.answer.trim() === EMPTY_ANSWER ? 'empty' : 'passed';
-    return { outcome, usage: res.usage, answer: res.answer, ms: Date.now() - started };
+    return { outcome: 'passed' as const, usage: res.usage, answer: res.answer, ms: Date.now() - started };
   } catch (err) {
     const outcome: EvalOutcome =
       err instanceof BdscriptValidationError
         ? 'validation'
-        : // Only our timeout aborts requests; the OpenAI SDK reports it as "Request was aborted."
-          err instanceof Error && (err.name === 'TimeoutError' || /aborted/i.test(err.message))
-          ? 'timeout'
-          : 'error';
+        : err instanceof EmptyAnswerError
+          ? 'empty'
+          : // Only our timeout aborts requests; the OpenAI SDK reports it as "Request was aborted."
+            err instanceof Error && (err.name === 'TimeoutError' || /aborted/i.test(err.message))
+            ? 'timeout'
+            : 'error';
     const lastAttempt = err instanceof BdscriptValidationError ? err.attempts?.at(-1)?.answer : undefined;
     return {
       outcome,
@@ -169,7 +167,8 @@ async function main() {
       out: { type: 'string', default: 'eval/report' },
       limit: { type: 'string' },
       concurrency: { type: 'string', default: '3' },
-      'max-tokens': { type: 'string', default: '4096' }
+      'max-tokens': { type: 'string', default: '4096' },
+      'final-reasoning': { type: 'string', default: '2048' }
     }
   });
   if (!values.questions || !values.models) {
@@ -187,7 +186,7 @@ async function main() {
   const maxTokens = Number(values['max-tokens']);
 
   const client = new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey });
-  const rag = new RagService({ client });
+  const rag = new RagService({ client, finalReasoningTokens: Number(values['final-reasoning']) || undefined });
   await rag.init();
   if (!rag.isReady) throw new Error('RAG service not ready (Chroma or the function index is missing)');
 
