@@ -99,9 +99,9 @@ export default function ArtifactPage() {
         <div className="split">
           <div className="stack">
             <div className="row between">
-              <div className="row">
+              <div className="row" style={{ minWidth: 0, maxWidth: '100%' }}>
                 <select
-                  style={{ width: 'auto' }}
+                  style={{ width: 'auto', maxWidth: '100%' }}
                   value={version?.version}
                   disabled={editing}
                   onChange={(e) => setSelected(Number(e.target.value))}

@@ -54,7 +54,7 @@ function Admins() {
           Scopes can go to a person or to a role of the BDFD server. You can only grant or remove scopes you hold
           yourself, and only the bot owner can grant “{SCOPE_LABELS['admins.grant']}”.
         </p>
-        <table className="table">
+        <table className="table cards-mobile">
           <thead>
             <tr>
               <th>Who</th>
@@ -72,9 +72,11 @@ function Admins() {
                   </Link>{' '}
                   <Badge tone="accent">Owner</Badge>
                 </td>
-                <td className="muted small">Every scope, always</td>
-                <td />
-                <td />
+                <td className="muted small" data-label="Scopes">
+                  Every scope, always
+                </td>
+                <td className="empty-mobile" />
+                <td className="empty-mobile" />
               </tr>
             )}
             {data.grants.map((g) => (
@@ -90,15 +92,17 @@ function Admins() {
                     </Link>
                   )}
                 </td>
-                <td>
+                <td data-label="Scopes">
                   <div className="chips">
                     {g.scopes.map((s) => (
                       <Badge key={s}>{SCOPE_LABELS[s] ?? s}</Badge>
                     ))}
                   </div>
                 </td>
-                <td className="muted small">{dateTime(g.updatedAt)}</td>
-                <td style={{ textAlign: 'right' }}>
+                <td className="muted small" data-label="Changed">
+                  {dateTime(g.updatedAt)}
+                </td>
+                <td className="cell-action" style={{ textAlign: 'right' }}>
                   <button
                     className="icon-btn tiny"
                     aria-label="Edit"

@@ -1423,8 +1423,11 @@ pre.plain {
 }
 @media (max-width: 1000px) {
   .split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+.split > * {
+  min-width: 0;
 }
 .editor {
   min-height: 300px;
@@ -1613,4 +1616,78 @@ pre.plain {
 .model-search-box {
   position: relative;
   min-width: 220px;
+}
+
+/* --- Phones: no sideways scrolling -------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .page-inner {
+    padding: 56px 14px 24px;
+  }
+  .model-search-box {
+    min-width: 0;
+  }
+  /* Code wraps instead of scrolling sideways. */
+  .code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .tab {
+    padding: 8px 10px;
+  }
+  .welcome {
+    padding: 12px 4px;
+  }
+  .welcome h2 {
+    font-size: 22px;
+  }
+  .examples {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .example {
+    padding: 10px 12px;
+  }
+  /* Tables become one card per row, each cell labelled. */
+  .table.cards-mobile thead {
+    display: none;
+  }
+  .table.cards-mobile,
+  .table.cards-mobile tbody,
+  .table.cards-mobile tr,
+  .table.cards-mobile td {
+    display: block;
+    width: 100%;
+  }
+  .table.cards-mobile tr {
+    position: relative;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table.cards-mobile td {
+    border: none;
+    padding: 2px 0;
+    max-width: none !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .table.cards-mobile td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: 12px;
+  }
+  .table.cards-mobile td.empty-mobile {
+    display: none;
+  }
+  .table.cards-mobile td.cell-action {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: auto;
+  }
 }

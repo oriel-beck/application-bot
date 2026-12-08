@@ -113,7 +113,7 @@ function Accounts() {
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-wrap" style={{ margin: 0 }}>
-            <table className="table">
+            <table className="table cards-mobile">
               <thead>
                 <tr>
                   <th>Account</th>
@@ -138,11 +138,13 @@ function Accounts() {
                         </span>
                       </Link>
                     </td>
-                    <td>
+                    <td data-label="Rules">
                       <AccountBadges rule={a} />
                     </td>
-                    <td>{usd(a.spentLast7Days)}</td>
-                    <td className="muted small">{a.lastSeenAt ? relative(a.lastSeenAt) : 'never signed in'}</td>
+                    <td data-label="Spent (7 days)">{usd(a.spentLast7Days)}</td>
+                    <td className="muted small" data-label="Last seen">
+                      {a.lastSeenAt ? relative(a.lastSeenAt) : 'never signed in'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

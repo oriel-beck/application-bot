@@ -116,7 +116,7 @@ function Account() {
         {data.recentUsage.length === 0 ? (
           <p className="muted small">No answers yet.</p>
         ) : (
-          <table className="table">
+          <table className="table cards-mobile">
             <thead>
               <tr>
                 <th>When</th>
@@ -128,10 +128,16 @@ function Account() {
             <tbody>
               {data.recentUsage.map((u, i) => (
                 <tr key={i}>
-                  <td className="small">{dateTime(u.createdAt)}</td>
-                  <td className="mono small">{u.model}</td>
-                  <td>{usd(u.cost, 4)}</td>
-                  <td className="muted">{u.repairCost ? usd(u.repairCost, 4) : '—'}</td>
+                  <td className="small" data-label="When">
+                    {dateTime(u.createdAt)}
+                  </td>
+                  <td className="mono small" data-label="Model">
+                    {u.model}
+                  </td>
+                  <td data-label="Cost">{usd(u.cost, 4)}</td>
+                  <td className="muted" data-label="Repairs">
+                    {u.repairCost ? usd(u.repairCost, 4) : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>

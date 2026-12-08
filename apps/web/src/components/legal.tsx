@@ -8,7 +8,7 @@ export const CONTACT_DISCORD_ID = '311808747141857292';
 /** Layout of the public Terms and Privacy pages. */
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (
-    <div className="page" style={{ height: '100vh' }}>
+    <div className="page" style={{ height: '100dvh' }}>
       <article className="legal">
         <Link href="/" className="brand">
           <Logo size={26} /> BDFD AI

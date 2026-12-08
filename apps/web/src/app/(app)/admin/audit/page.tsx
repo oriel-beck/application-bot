@@ -54,7 +54,7 @@ function Audit() {
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-wrap" style={{ margin: 0 }}>
-            <table className="table">
+            <table className="table cards-mobile">
               <thead>
                 <tr>
                   <th>When</th>
@@ -67,21 +67,23 @@ function Audit() {
               <tbody>
                 {entries.map((e) => (
                   <tr key={e.id}>
-                    <td className="small" style={{ whiteSpace: 'nowrap' }}>
+                    <td className="small" data-label="When" style={{ whiteSpace: 'nowrap' }}>
                       {dateTime(e.createdAt)}
                     </td>
-                    <td>
+                    <td data-label="Who">
                       <Link href={`/admin/accounts/${e.actor}`}>{e.actorName ?? e.actor}</Link>
                     </td>
-                    <td className="mono small">{e.action}</td>
-                    <td className="mono small">
+                    <td className="mono small" data-label="What">
+                      {e.action}
+                    </td>
+                    <td className="mono small" data-label="Target">
                       {e.target && /^\d{17,20}$/.test(e.target) && e.action.startsWith('account.') ? (
                         <Link href={`/admin/accounts/${e.target}`}>{e.target}</Link>
                       ) : (
                         e.target
                       )}
                     </td>
-                    <td className="mono small" style={{ maxWidth: 360, wordBreak: 'break-word' }}>
+                    <td className="mono small" data-label="Details" style={{ maxWidth: 360, wordBreak: 'break-word' }}>
                       {e.details === null ? '' : JSON.stringify(e.details)}
                     </td>
                   </tr>
