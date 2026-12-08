@@ -18,8 +18,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { db } = await connectDb(config.DATABASE_URL, join(here, '..', 'drizzle'));
 const redis = new Redis({ host: config.REDIS_HOST });
 
+const ai = new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY });
 const rag = new RagService({
-  client: new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY }),
+  client: ai,
   model: config.DEFAULT_MODEL,
   maxTokens: config.MAX_TOKENS,
   dataDir: config.DATA_DIR,
@@ -44,6 +45,7 @@ const app = await buildServer({
   db,
   redis,
   rag,
+  ai,
   discord,
   access: new AccessService(db, redis, discord, settings, {
     guildId: config.GUILD_ID,

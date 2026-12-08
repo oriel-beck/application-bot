@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
 import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
-import { classifyFailure, historyFrom, titleFrom } from './chat-utils.js';
+import { classifyFailure, cleanCodeName, historyFrom, titleFrom } from './chat-utils.js';
 
 describe('titleFrom', () => {
   it('uses the first words of the question, without code', () => {
@@ -42,5 +42,21 @@ describe('classifyFailure', () => {
     expect(classifyFailure(apiError(402), false).code).toBe('provider_refused');
     expect(classifyFailure(apiError(429), false).code).toBe('rate_limited');
     expect(classifyFailure(new Error('boom'), false).code).toBe('failed');
+  });
+});
+
+describe('cleanCodeName', () => {
+  it('keeps a plain name', () => {
+    expect(cleanCodeName('Leveling system with XP')).toBe('Leveling system with XP');
+  });
+  it('strips quotes, labels, markdown and trailing punctuation', () => {
+    expect(cleanCodeName('Name: "Ticket slash command".')).toBe('Ticket slash command');
+    expect(cleanCodeName('**Welcome embed**\n\nThis names it because…')).toBe('Welcome embed');
+    expect(cleanCodeName('<think>hmm</think>\nBan command')).toBe('Ban command');
+  });
+  it('rejects empty or rambling replies', () => {
+    expect(cleanCodeName('')).toBeNull();
+    expect(cleanCodeName(null)).toBeNull();
+    expect(cleanCodeName('x'.repeat(100))).toBeNull();
   });
 });

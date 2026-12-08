@@ -10,7 +10,7 @@ import { DiscordIcon, LinkIcon, SaveIcon, SendIcon, StopIcon } from './icons';
 import { Markdown, type CodeAction } from './markdown';
 import { ModelPicker } from './model-picker';
 import { useSession } from './session';
-import { Badge, CopyButton, ErrorBox, PromptModal, Spinner, useToast } from './ui';
+import { Badge, CopyButton, ErrorBox, Modal, Spinner, useToast } from './ui';
 
 const MODEL_KEY = 'bdfd-ai:model';
 const QUESTION_MAX = 8000;
@@ -349,28 +349,7 @@ export function ChatView() {
         }
       />
 
-      {saving && (
-        <PromptModal
-          title="Save code"
-          label="Name"
-          initial={chat?.title ? `${chat.title}`.slice(0, 80) : ''}
-          onClose={() => setSaving(null)}
-          onSubmit={async (title) => {
-            try {
-              await post('/api/artifacts', {
-                title,
-                code: saving.code,
-                language: saving.language || 'bdscript',
-                messageId: saving.messageId
-              });
-              setSaving(null);
-              toast('Saved to Saved code.', 'success');
-            } catch (err) {
-              toast((err as Error).message, 'error');
-            }
-          }}
-        />
-      )}
+      {saving && <SaveCodeModal code={saving} onClose={() => setSaving(null)} />}
     </div>
   );
 }
@@ -503,5 +482,88 @@ function Composer({
       </form>
       <p className="composer-note muted small">BDFD AI can make mistakes. Test code before you rely on it.</p>
     </div>
+  );
+}
+
+/** Save a code block: the name defaults to what the code does (suggested by the API), editable. */
+function SaveCodeModal({
+  code,
+  onClose
+}: {
+  code: { code: string; language: string; messageId: string };
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const [title, setTitle] = useState('');
+  const [suggesting, setSuggesting] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const edited = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    post<{ title: string }>('/api/artifacts/suggest-title', { code: code.code, messageId: code.messageId })
+      .then(({ title }) => {
+        if (live && !edited.current) setTitle(title);
+      })
+      .catch(() => {})
+      .finally(() => live && setSuggesting(false));
+    return () => {
+      live = false;
+    };
+  }, [code]);
+
+  const save = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      await post('/api/artifacts', {
+        title: title.trim(),
+        code: code.code,
+        language: code.language || 'bdscript',
+        messageId: code.messageId
+      });
+      onClose();
+      toast('Saved to Saved code.', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title="Save code" onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <label className="field">
+          <span className="row" style={{ gap: 6 }}>
+            Name {suggesting && !edited.current && <Spinner small />}
+          </span>
+          <input
+            autoFocus
+            value={title}
+            maxLength={120}
+            placeholder={suggesting ? 'Suggesting a name…' : 'What does this code do?'}
+            onChange={(e) => {
+              edited.current = true;
+              setTitle(e.target.value);
+            }}
+          />
+        </label>
+        <div className="row end">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" disabled={busy || !title.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

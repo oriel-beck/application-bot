@@ -1,8 +1,9 @@
-import { and, desc, eq, max } from 'drizzle-orm';
+import { and, desc, eq, lt, max } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { artifacts, artifactVersions, chats, messages } from '../db/schema.js';
 import { currentUser, HttpError, parse } from '../http.js';
+import { CODE_NAME_PROMPT, cleanCodeName, titleFrom } from '../chat-utils.js';
 import type { Deps } from '../server.js';
 
 const CODE_MAX = 50_000;
@@ -40,6 +41,77 @@ export const artifactRoutes =
         .groupBy(artifacts.id)
         .orderBy(desc(artifacts.updatedAt));
       return { artifacts: rows };
+    });
+
+    /**
+     * A name for code about to be saved, from what it does: a cheap model reads the question it
+     * answered and the code. Falls back to the question (shortened) if the model can't help.
+     */
+    app.post('/api/artifacts/suggest-title', async (request) => {
+      const user = currentUser(request);
+      const body = parse(
+        z.object({ code: z.string().min(1).max(CODE_MAX), messageId: z.uuid().optional() }),
+        request.body
+      );
+      let question = '';
+      if (body.messageId) {
+        const [answer] = await db
+          .select({ chat: messages.chat, createdAt: messages.createdAt })
+          .from(messages)
+          .innerJoin(chats, eq(chats.id, messages.chat))
+          .where(and(eq(messages.id, body.messageId), eq(chats.user, user.id)));
+        if (answer) {
+          const [asked] = await db
+            .select({ content: messages.content })
+            .from(messages)
+            .where(
+              and(eq(messages.chat, answer.chat), eq(messages.role, 'user'), lt(messages.createdAt, answer.createdAt))
+            )
+            .orderBy(desc(messages.createdAt))
+            .limit(1);
+          question = asked?.content ?? '';
+        }
+      }
+      const fallback = question ? titleFrom(question) : '';
+
+      // Restricted accounts and a reached daily cap get the fallback: no model call.
+      if (!request.access?.canAsk || (await deps.usage.dailyCapReached())) return { title: fallback };
+      const model = deps.config.NAMING_MODEL;
+      try {
+        const res = await deps.ai.chat.completions.create(
+          {
+            model,
+            max_tokens: 40,
+            temperature: 0.2,
+            messages: [
+              { role: 'system', content: CODE_NAME_PROMPT },
+              {
+                role: 'user',
+                content:
+                  (question ? `The question it answered:\n${question.slice(0, 1500)}\n\n` : '') +
+                  `The code:\n${body.code.slice(0, 6000)}`
+              }
+            ]
+          },
+          { timeout: 10_000, maxRetries: 0 }
+        );
+        const usage = res.usage as (typeof res.usage & { cost?: number }) | undefined;
+        await deps.usage
+          .record({
+            user: user.id,
+            chat: null,
+            model,
+            cost: usage?.cost ?? 0,
+            repairCost: 0,
+            promptTokens: usage?.prompt_tokens ?? 0,
+            completionTokens: usage?.completion_tokens ?? 0
+          })
+          .catch((err: unknown) => request.log.error({ err }, 'could not record naming usage'));
+        return { title: cleanCodeName(res.choices[0]?.message?.content) ?? fallback };
+      } catch (err) {
+        request.log.warn({ err }, 'naming saved code failed');
+        return { title: fallback };
+      }
     });
 
     app.post('/api/artifacts', async (request, reply) => {

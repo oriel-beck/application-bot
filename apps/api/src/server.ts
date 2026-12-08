@@ -1,3 +1,4 @@
+import type OpenAI from 'openai';
 import { timingSafeEqual } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -23,6 +24,8 @@ export interface Deps {
   db: Db;
   redis: Redis;
   rag: RagService;
+  /** OpenRouter (OpenAI-compatible) client for small one-off calls, e.g. naming saved code. */
+  ai: OpenAI;
   discord: DiscordClient;
   access: AccessService;
   sessions: SessionService;

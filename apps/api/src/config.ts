@@ -41,6 +41,8 @@ const schema = z.object({
   OPENROUTER_API_KEY: z.string(),
   /** Defaults for the model settings (editable on the admin pages). */
   DEFAULT_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
+  /** Cheap model that suggests names for saved code. */
+  NAMING_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
   RECOMMENDED_MODELS: csv(
     'google/gemini-3.1-flash-lite,openai/gpt-6-luna,google/gemini-3.7-flash,openai/gpt-6.1-terra'
   ),

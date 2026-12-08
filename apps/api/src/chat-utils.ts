@@ -21,6 +21,29 @@ export function titleFrom(question: string): string {
   return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/** Prompt for naming saved code after what it does. */
+export const CODE_NAME_PROMPT =
+  'You name saved BDScript (Bot Designer for Discord) code for a list of snippets. Reply with ONLY the name: ' +
+  '2 to 6 words saying what the code does (e.g. "Leveling system with XP", "Ticket slash command", ' +
+  '"Welcome message embed"). No quotes, no trailing punctuation, no explanation.';
+
+/** Clean a model's reply into a saved-code name, or `null` if nothing usable is left. */
+export function cleanCodeName(reply: string | null | undefined): string | null {
+  const line = (reply ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, ' ')
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!line) return null;
+  const name = line
+    .replace(/^(name|title)\s*:\s*/i, '')
+    .replace(/^[*_#`"'“”‘’\s]+|[*_`"'“”‘’.!:;,\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!name || name.length > 80) return null;
+  return name;
+}
+
 /** The answer loop's history: finished turns only, newest `HISTORY_TURNS`, starting with a question. */
 export function historyFrom(rows: { role: 'user' | 'assistant'; content: string; status: string }[]): ChatTurn[] {
   const turns = rows.filter((r) => r.status === 'complete').map((r) => ({ role: r.role, content: r.content }));
