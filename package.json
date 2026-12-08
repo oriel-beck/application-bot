@@ -10,11 +10,12 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "yarn build:core && yarn workspace @application-bot/bot build && yarn workspace @application-bot/api build",
+    "build": "yarn build:core && yarn workspace @application-bot/bot build && yarn workspace @application-bot/api build && yarn workspace @application-bot/web build",
     "build:core": "yarn workspace @application-bot/bdfd-core build",
     "build:bot": "yarn build:core && yarn workspace @application-bot/bot build",
     "build:api": "yarn build:core && yarn workspace @application-bot/api build",
-    "typecheck": "tsc --noEmit -p packages/bdfd-core && tsc --noEmit -p apps/bot && tsc --noEmit -p apps/api",
+    "build:web": "yarn workspace @application-bot/web build",
+    "typecheck": "tsc --noEmit -p packages/bdfd-core && tsc --noEmit -p apps/bot && tsc --noEmit -p apps/api && tsc --noEmit -p apps/web",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

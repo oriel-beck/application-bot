@@ -4,3 +4,23 @@
 portainer.bdfd-ai.duckdns.org {
 	reverse_proxy portainer:9000
 }
+
+# BDFD AI website (application-bot `api` + `web`, profile `web` of docker-compose.infra.yml).
+# One origin: /api/* goes to the API (answers stream as server-sent events, so no buffering and
+# no compression there), everything else to the Next.js frontend.
+bdfd-ai.com {
+	header Strict-Transport-Security "max-age=31536000"
+	handle /api/* {
+		reverse_proxy api:3001 {
+			flush_interval -1
+		}
+	}
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}
+
+www.bdfd-ai.com, bdfd-ai.duckdns.org {
+	redir https://bdfd-ai.com{uri} permanent
+}

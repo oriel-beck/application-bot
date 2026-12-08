@@ -1,0 +1,35 @@
+# @application-bot/web
+
+Frontend of the BDFD AI website (**https://bdfd-ai.com**): Next.js (App Router), all client-rendered
+against the API (`apps/api`) on the same origin. The edge Caddy (`deploy/vps/edge/Caddyfile`) sends
+`/api/*` to the API and everything else here.
+
+## Pages
+
+| Route                | What                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                  | Signed out: landing page with “Sign in with Discord” (`/api/auth/login`) and the `?login_error=` messages. Signed in: a new chat |
+| `/c/:id`             | A chat: streamed answers (status, stop), model picker, code blocks with Copy/Save, wiki sources, chats imported from Discord     |
+| `/code`, `/code/:id` | Saved code: versions, edit (a save is a new version), rename, delete, check and simulate                                         |
+| `/tools`             | Check & simulate any BDScript                                                                                                    |
+| `/admin/*`           | Admin pages; each tab needs its scopes (see `apps/api/README.md`)                                                                |
+| `/terms`, `/privacy` | Public legal pages                                                                                                               |
+
+- `src/components/session.tsx` loads `/api/me` and shows the sign-in, no-access or maintenance screen (`gate.tsx`) instead of the app.
+- The chat (`chat-view.tsx`) lives in the `(chat)` **layout**, not a page, so a new chat keeps streaming when its URL changes from `/` to `/c/:id`.
+- `src/lib/api.ts` is the API client, including the server-sent-events reader for answers. `src/lib/types.ts` mirrors the API's response shapes: change both together.
+- Styles are one plain stylesheet, `src/app/globals.css` (dark by default, light with the system setting).
+- The web app's dependencies stay in `apps/web/node_modules` (`installConfig.hoistingLimits`), so the bot and API images don't carry Next.js.
+
+## Run
+
+```sh
+yarn build:web                       # from the repo root
+cd apps/web && API_ORIGIN=http://127.0.0.1:3001 yarn dev   # dev server on :3000, /api proxied to a local API
+```
+
+In development `next.config.ts` rewrites `/api/*` to `API_ORIGIN`; in production Caddy does it. The Discord
+login only works where `PUBLIC_URL` (the API's) matches the browser's origin.
+
+Docker (repo root): `docker compose -f docker-compose.infra.yml --profile web up -d api web` on the VPS.
+Build argument `NEXT_PUBLIC_DISCORD_INVITE` (optional) adds a “Join the BDFD server” button for non-members.

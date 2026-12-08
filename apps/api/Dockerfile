@@ -9,6 +9,7 @@ COPY .yarn/releases .yarn/releases
 # Every workspace's package.json must be here, or `--immutable` sees a lockfile change.
 COPY apps/api/package.json apps/api/
 COPY apps/bot/package.json apps/bot/
+COPY apps/web/package.json apps/web/
 COPY packages/bdfd-core/package.json packages/bdfd-core/
 RUN yarn install --immutable
 

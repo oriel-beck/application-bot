@@ -2,7 +2,7 @@
 
 HTTP API of the BDFD AI website: a ChatGPT/Claude-style chat on top of the bot's BDFD AI (`packages/bdfd-core`). Fastify, Drizzle (Postgres), Redis, OpenRouter.
 
-Everything runs on the VPS at **https://bdfd-ai.duckdns.org**: the edge Caddy sends `/api/*` to this API and everything else to the frontend (`apps/web`, Next.js), so both share one origin. The API runs on the VPS next to the bot and uses the bot's Postgres, Redis and Chroma.
+Everything runs on the VPS at **https://bdfd-ai.com** (`www.` and the old `bdfd-ai.duckdns.org` redirect there): the edge Caddy (`deploy/vps/edge/Caddyfile`) sends `/api/*` to this API and everything else to the frontend (`apps/web`, Next.js), so both share one origin. The API runs on the VPS next to the bot and uses the bot's Postgres, Redis and Chroma.
 
 ## Who can use it
 

@@ -1,6 +1,7 @@
 # Publishes the images to GitHub Container Registry (GitHub Packages):
 #   ghcr.io/oriel-beck/application-bot      (apps/bot)
 #   ghcr.io/oriel-beck/application-bot-api  (apps/api, the BDFD AI website's API)
+#   ghcr.io/oriel-beck/application-bot-web  (apps/web, the BDFD AI website's frontend)
 name: Publish Docker image
 
 on:
@@ -23,6 +24,8 @@ jobs:
             suffix: ''
           - app: api
             suffix: '-api'
+          - app: web
+            suffix: '-web'
     permissions:
       contents: read
       packages: write

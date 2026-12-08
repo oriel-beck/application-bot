@@ -1,0 +1,30 @@
+{
+  "name": "@application-bot/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BDFD AI website frontend (Next.js): chat, saved code, tools, admin pages",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "highlight.js": "^11.12.0",
+    "lowlight": "^3",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  },
+  "installConfig": {
+    "hoistingLimits": "workspaces"
+  }
+}

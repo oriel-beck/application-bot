@@ -15,7 +15,7 @@ const schema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().default(3001),
   HOST: z.string().default('0.0.0.0'),
-  /** Origin the browser uses (https://bdfd-ai.duckdns.org). Cookies, the OAuth callback and CSRF checks depend on it. */
+  /** Origin the browser uses (https://bdfd-ai.com). Cookies, the OAuth callback and CSRF checks depend on it. */
   PUBLIC_URL: z.url(),
   /**
    * Optional: if set, every request (but `/api/health`) must carry it in `x-bdfd-proxy-secret`.
