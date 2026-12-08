@@ -2,12 +2,22 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { usageOf, type RagEvent } from '@application-bot/bdfd-core/ai/rag.service.js';
-import { classifyFailure, historyFrom, QUESTION_MAX, RESTRICTED_MESSAGE, titleFrom } from '../chat-utils.js';
+import {
+  classifyFailure,
+  historyFrom,
+  QUESTION_MAX,
+  REFS_MAX,
+  REFS_MAX_CHARS,
+  RESTRICTED_MESSAGE,
+  titleFrom,
+  withCodeRefs
+} from '../chat-utils.js';
 import { chats, messages } from '../db/schema.js';
 import { importExchanges } from '../exchanges.js';
 import { currentUser, HttpError, openEventStream, parse } from '../http.js';
 import { billedCost, checkLimits } from '../limits.js';
 import type { Deps } from '../server.js';
+import { loadCodeRefs } from './artifacts.js';
 
 const id = z.object({ id: z.uuid() });
 const title = z.string().trim().min(1).max(120);
@@ -111,7 +121,12 @@ export const chatRoutes =
       const userKey = user.id.toString();
       const chat = await owned(user.id, parse(id, request.params).id);
       const body = parse(
-        z.object({ content: z.string().trim().min(1).max(QUESTION_MAX), model: modelId.optional() }),
+        z.object({
+          content: z.string().trim().min(1).max(QUESTION_MAX),
+          model: modelId.optional(),
+          /** Saved code attached with @. */
+          refs: z.array(z.uuid()).max(REFS_MAX).optional()
+        }),
         request.body
       );
 
@@ -149,19 +164,27 @@ export const chatRoutes =
       }
       if (!deps.rag.isReady)
         throw new HttpError(503, 'unavailable', 'The assistant is starting up. Try again in a minute.');
+      const refs = await loadCodeRefs(db, user.id, [...new Set(body.refs ?? [])]);
+      if (refs.reduce((n, r) => n + r.code.length, 0) > REFS_MAX_CHARS) {
+        throw new HttpError(
+          400,
+          'refs_too_long',
+          `The attached code is too long (over ${REFS_MAX_CHARS.toLocaleString('en-US')} characters). Attach less.`
+        );
+      }
 
       const controller = new AbortController();
       running.set(userKey, controller);
       try {
         await deps.usage.startWindows(user.id);
         const previous = await db
-          .select({ role: messages.role, content: messages.content, status: messages.status })
+          .select({ role: messages.role, content: messages.content, status: messages.status, refs: messages.refs })
           .from(messages)
           .where(eq(messages.chat, chat.id))
           .orderBy(asc(messages.createdAt));
         const [userMessage] = await db
           .insert(messages)
-          .values({ chat: chat.id, role: 'user', content: body.content })
+          .values({ chat: chat.id, role: 'user', content: body.content, refs: refs.length ? refs : null })
           .returning();
         await db
           .update(chats)
@@ -171,7 +194,7 @@ export const chatRoutes =
         const stream = openEventStream(reply);
         stream.send('start', { userMessage });
         try {
-          const answer = await deps.rag.query(body.content, historyFrom(previous), {
+          const answer = await deps.rag.query(withCodeRefs(body.content, refs), historyFrom(previous), {
             mode: 'chat',
             model,
             maxTokens: config.MAX_TOKENS,

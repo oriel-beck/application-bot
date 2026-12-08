@@ -127,12 +127,15 @@ export function ConfirmModal({
   title,
   text,
   confirmLabel = 'Delete',
+  tone = 'danger',
   onConfirm,
   onClose
 }: {
   title: string;
   text: ReactNode;
   confirmLabel?: string;
+  /** `primary` for a confirmation that isn't destructive. */
+  tone?: 'danger' | 'primary';
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -145,7 +148,7 @@ export function ConfirmModal({
           Cancel
         </button>
         <button
-          className="btn danger"
+          className={`btn ${tone}`}
           disabled={busy}
           onClick={async () => {
             setBusy(true);

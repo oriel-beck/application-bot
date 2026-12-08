@@ -64,7 +64,17 @@ export interface Message {
   cost: number | null;
   askedById: string | null;
   askedByName: string | null;
+  /** User messages: saved code attached with @. */
+  refs?: CodeRef[] | null;
   createdAt: string;
+}
+
+export interface CodeRef {
+  id: string;
+  title: string;
+  version: number;
+  language: string;
+  code: string;
 }
 
 export interface WebModel {
@@ -82,6 +92,7 @@ export interface ArtifactSummary {
   title: string;
   language: string;
   updatedAt: string;
+  deletedAt: string | null;
   versions: number | null;
 }
 
@@ -92,6 +103,7 @@ export interface Artifact {
   sourceMessage: string | null;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface ArtifactVersion {
@@ -101,6 +113,8 @@ export interface ArtifactVersion {
   code: string;
   note: string | null;
   createdAt: string;
+  /** When a newer version replaced it (it's deleted 30 days later); null for the latest. */
+  supersededAt: string | null;
 }
 
 export interface Diagnostic {

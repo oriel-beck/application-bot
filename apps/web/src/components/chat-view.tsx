@@ -2,18 +2,22 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, get, patch, post, postStream } from '@/lib/api';
 import { relative, usd } from '@/lib/format';
-import type { Chat, ChatSummary, Message } from '@/lib/types';
-import { DiscordIcon, LinkIcon, SaveIcon, SendIcon, StopIcon } from './icons';
+import { useApi } from '@/lib/hooks';
+import type { ArtifactSummary, Chat, ChatSummary, Message } from '@/lib/types';
+import { CloseIcon, CodeIcon, DiscordIcon, LinkIcon, SaveIcon, SendIcon, StopIcon } from './icons';
 import { Markdown, type CodeAction } from './markdown';
 import { ModelPicker } from './model-picker';
+import { Select } from './select';
 import { useSession } from './session';
 import { Badge, CopyButton, ErrorBox, Modal, Spinner, useToast } from './ui';
 
 const MODEL_KEY = 'bdfd-ai:model';
 const QUESTION_MAX = 8000;
+/** Saved codes one question can attach with @ (the API allows 5). */
+const REFS_MAX = 5;
 
 const STATUS_TEXT = {
   searching: 'Searching the BDFD wiki…',
@@ -67,7 +71,15 @@ export function ChatView() {
   const [sending, setSending] = useState(false);
   const [streaming, setStreaming] = useState<Streaming | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [saving, setSaving] = useState<{ code: string; language: string; messageId: string } | null>(null);
+  const [saving, setSaving] = useState<{
+    code: string;
+    language: string;
+    messageId: string;
+    /** Saved code the question attached with @: the dialog offers to update it. */
+    target: string | null;
+  } | null>(null);
+  /** Saved code attached to the next question with @. */
+  const [attached, setAttached] = useState<Attachment[]>([]);
   /** The chat this view created and is answering in (don't reload it when the URL changes to it). */
   const ownChat = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -142,9 +154,11 @@ export function ChatView() {
   const send = async (question: string) => {
     const content = question.trim();
     if (!content || sending) return;
+    const refs = attached;
     setSending(true);
     setProblem(null);
     setInput('');
+    setAttached([]);
     stickToBottom.current = true;
 
     let chatId = id;
@@ -161,6 +175,7 @@ export function ChatView() {
       }
     } catch (err) {
       setInput(content);
+      setAttached(refs);
       setProblem({ message: (err as Error).message, code: (err as ApiError).code ?? 'failed' });
       setSending(false);
       return;
@@ -177,6 +192,7 @@ export function ChatView() {
       cost: null,
       askedById: null,
       askedByName: null,
+      refs: refs.length ? refs.map((r) => ({ ...r, version: 0, language: '', code: '' })) : null,
       createdAt: new Date().toISOString()
     };
     setMessages((m) => [...m, pending]);
@@ -188,7 +204,8 @@ export function ChatView() {
     let status: Streaming['status'] = null;
     const show = () => setStreaming({ text, status });
     try {
-      await postStream(`/api/chats/${chatId}/messages`, { content, model }, ({ event, data }) => {
+      const body = { content, model, ...(refs.length ? { refs: refs.map((r) => r.id) } : {}) };
+      await postStream(`/api/chats/${chatId}/messages`, body, ({ event, data }) => {
         if (event === 'start') {
           const userMessage = data.userMessage as Message;
           setMessages((m) => m.map((x) => (x.id === pending.id ? userMessage : x)));
@@ -233,6 +250,7 @@ export function ChatView() {
       setStreaming(null);
       setMessages((m) => m.filter((x) => x.id !== pending.id));
       setInput(content);
+      setAttached(refs);
       const apiError = err instanceof ApiError ? err : null;
       setProblem({
         code: apiError?.code ?? 'network',
@@ -250,13 +268,22 @@ export function ChatView() {
     if (chat) await post(`/api/chats/${chat.id}/stop`).catch(() => undefined);
   };
 
+  /** The first saved code attached to the question an answer replied to. */
+  const attachedBefore = (messageId: string): string | null => {
+    const at = messages.findIndex((m) => m.id === messageId);
+    for (let i = at - 1; i >= 0; i--) {
+      if (messages[i]!.role === 'user') return messages[i]!.refs?.[0]?.id ?? null;
+    }
+    return null;
+  };
+
   const codeActions = (messageId: string): CodeAction[] =>
     /^[0-9a-f]{8}-/.test(messageId)
       ? [
           {
             label: 'Save',
             icon: <SaveIcon size={14} />,
-            onClick: (code, language) => setSaving({ code, language, messageId })
+            onClick: (code, language) => setSaving({ code, language, messageId, target: attachedBefore(messageId) })
           }
         ]
       : [];
@@ -337,6 +364,9 @@ export function ChatView() {
       <Composer
         value={input}
         onChange={setInput}
+        attached={attached}
+        onAttach={(item) => setAttached((all) => (all.some((a) => a.id === item.id) ? all : [...all, item]))}
+        onDetach={(itemId) => setAttached((all) => all.filter((a) => a.id !== itemId))}
         onSend={() => send(input)}
         onStop={stop}
         sending={sending}
@@ -378,6 +408,16 @@ function MessageView({ message, codeActions }: { message: Message; codeActions: 
       <div className="message user">
         {message.askedByName && <div className="asked-by">Asked by {message.askedByName} on Discord</div>}
         <div className="bubble">{message.content}</div>
+        {!!message.refs?.length && (
+          <div className="ref-chips end">
+            {message.refs.map((r) => (
+              <Link key={r.id} href={`/code/${r.id}`} className="ref-chip" title={`Open ${r.title}`}>
+                <CodeIcon size={13} /> <span>{r.title}</span>
+                {r.version > 0 && <span className="muted">v{r.version}</span>}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -423,9 +463,20 @@ function ProblemView({ problem }: { problem: Problem }) {
   );
 }
 
+interface Attachment {
+  id: string;
+  title: string;
+}
+
+const MENTION_SHOWN = 8;
+
+/** The question box. Typing @ opens a picker of the user's saved code to attach. */
 function Composer({
   value,
   onChange,
+  attached,
+  onAttach,
+  onDetach,
   onSend,
   onStop,
   sending,
@@ -433,12 +484,21 @@ function Composer({
 }: {
   value: string;
   onChange: (v: string) => void;
+  attached: Attachment[];
+  onAttach: (item: Attachment) => void;
+  onDetach: (id: string) => void;
   onSend: () => void;
   onStop: () => void;
   sending: boolean;
   disabledReason: string | null;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  /** Where the "@query" being typed starts, and the query. */
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const [active, setActive] = useState(0);
+  const [wantList, setWantList] = useState(false);
+  const saved = useApi<{ artifacts: ArtifactSummary[] }>(wantList ? '/api/artifacts' : null);
+
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
@@ -446,8 +506,95 @@ function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 260)}px`;
   }, [value]);
 
+  const matches = useMemo(() => {
+    if (!mention) return [];
+    const q = mention.query.trim().toLowerCase();
+    return (saved.data?.artifacts ?? []).filter(
+      (a) => !attached.some((x) => x.id === a.id) && (!q || a.title.toLowerCase().includes(q))
+    );
+  }, [mention, saved.data, attached]);
+  // A query with a space only keeps the picker open while something matches.
+  const open = !!mention && (!/\s/.test(mention.query) || matches.length > 0);
+
+  const detect = (text: string, caret: number) => {
+    const before = text.slice(0, caret);
+    const m = /(^|\s)@([^@\n]{0,60})$/.exec(before);
+    if (!m) {
+      setMention(null);
+      return;
+    }
+    setWantList(true);
+    const next = { start: caret - m[2]!.length - 1, query: m[2]! };
+    setMention((prev) => {
+      if (prev?.query !== next.query) setActive(0);
+      return next;
+    });
+  };
+
+  const pick = (item: ArtifactSummary) => {
+    if (!mention) return;
+    const el = area.current;
+    const caret = el?.selectionStart ?? value.length;
+    const text = value.slice(0, mention.start) + value.slice(caret);
+    onChange(text);
+    onAttach({ id: item.id, title: item.title });
+    setMention(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(mention.start, mention.start);
+    });
+  };
+
+  const full = attached.length >= REFS_MAX;
+
   return (
     <div className="composer-wrap">
+      {open && (
+        <div className="mention-menu" role="listbox" aria-label="Saved code">
+          <div className="mention-head small muted">
+            {full ? `You can attach up to ${REFS_MAX} saved codes.` : 'Attach saved code'}
+          </div>
+          {!full &&
+            (saved.loading && !saved.data ? (
+              <div className="pad">
+                <Spinner small />
+              </div>
+            ) : matches.length === 0 ? (
+              <p className="muted small pad" style={{ margin: 0 }}>
+                {saved.data?.artifacts.length ? `Nothing matches “${mention!.query}”.` : 'You have no saved code yet.'}
+              </p>
+            ) : (
+              matches.slice(0, MENTION_SHOWN).map((a, i) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="option"
+                  aria-selected={i === active}
+                  className={`select-option ${i === active ? 'active' : ''}`}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => pick(a)}
+                >
+                  <CodeIcon size={15} />
+                  <span className="select-text">{a.title}</span>
+                  <span className="select-hint">v{a.versions ?? 1}</span>
+                </button>
+              ))
+            ))}
+        </div>
+      )}
+      {attached.length > 0 && (
+        <div className="ref-chips">
+          {attached.map((a) => (
+            <span key={a.id} className="ref-chip">
+              <CodeIcon size={13} /> <span>{a.title}</span>
+              <button type="button" onClick={() => onDetach(a.id)} aria-label={`Remove ${a.title}`}>
+                <CloseIcon size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <form
         className="composer"
         onSubmit={(e) => {
@@ -462,8 +609,40 @@ function Composer({
           maxLength={QUESTION_MAX}
           disabled={!!disabledReason}
           placeholder={disabledReason ?? 'Ask about BDFD…'}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            detect(e.target.value, e.target.selectionStart);
+          }}
+          onSelect={(e) => detect(e.currentTarget.value, e.currentTarget.selectionStart)}
+          onBlur={() => setMention(null)}
           onKeyDown={(e) => {
+            if (open && !full && matches.length) {
+              const shown = Math.min(matches.length, MENTION_SHOWN);
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : shown - 1)) % shown);
+                return;
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                pick(matches[Math.min(active, shown - 1)]!);
+                return;
+              }
+            }
+            if (open && e.key === 'Escape') {
+              e.preventDefault();
+              setMention(null);
+              return;
+            }
+            if (
+              e.key === 'Backspace' &&
+              attached.length &&
+              e.currentTarget.selectionStart === 0 &&
+              e.currentTarget.selectionEnd === 0
+            ) {
+              onDetach(attached.at(-1)!.id);
+              return;
+            }
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (!sending) onSend();
@@ -480,23 +659,33 @@ function Composer({
           </button>
         )}
       </form>
-      <p className="composer-note muted small">BDFD AI can make mistakes. Test code before you rely on it.</p>
+      <p className="composer-note muted small">
+        Type <strong>@</strong> to attach saved code. BDFD AI can make mistakes: test code before you rely on it.
+      </p>
     </div>
   );
 }
 
-/** Save a code block: the name defaults to what the code does (suggested by the API), editable. */
+/**
+ * Save a code block: as new saved code (the name defaults to what the code does, suggested by the
+ * API) or as a new version of saved code you already have. A name that's taken offers the update.
+ */
 function SaveCodeModal({
   code,
   onClose
 }: {
-  code: { code: string; language: string; messageId: string };
+  code: { code: string; language: string; messageId: string; target: string | null };
   onClose: () => void;
 }) {
   const toast = useToast();
+  const saved = useApi<{ artifacts: ArtifactSummary[] }>('/api/artifacts');
+  const [mode, setMode] = useState<'new' | 'update'>(code.target ? 'update' : 'new');
+  const [target, setTarget] = useState<string | null>(code.target);
   const [title, setTitle] = useState('');
   const [suggesting, setSuggesting] = useState(true);
   const [busy, setBusy] = useState(false);
+  /** Saving as new hit a name that's taken: offer to update that one instead. */
+  const [conflict, setConflict] = useState<{ id: string; title: string } | null>(null);
   const edited = useRef(false);
 
   useEffect(() => {
@@ -512,24 +701,70 @@ function SaveCodeModal({
     };
   }, [code]);
 
-  const save = async () => {
-    if (!title.trim()) return;
+  // The attached code may have been deleted since: fall back to saving as new.
+  useEffect(() => {
+    if (saved.data && target && !saved.data.artifacts.some((a) => a.id === target)) {
+      setTarget(null);
+      setMode('new');
+    }
+  }, [saved.data, target]);
+
+  const options = saved.data?.artifacts ?? [];
+  const hasSaved = options.length > 0;
+
+  const update = async (artifactId: string, name: string) => {
+    await post(`/api/artifacts/${artifactId}/versions`, { code: code.code, note: 'Updated from a chat' });
+    onClose();
+    toast(`Updated “${name}” with a new version.`, 'success');
+  };
+
+  const submit = async () => {
     setBusy(true);
     try {
-      await post('/api/artifacts', {
-        title: title.trim(),
-        code: code.code,
-        language: code.language || 'bdscript',
-        messageId: code.messageId
-      });
-      onClose();
-      toast('Saved to Saved code.', 'success');
+      if (conflict) {
+        await update(conflict.id, conflict.title);
+      } else if (mode === 'update') {
+        const item = options.find((a) => a.id === target);
+        if (item) await update(item.id, item.title);
+      } else {
+        await post('/api/artifacts', {
+          title: title.trim(),
+          code: code.code,
+          language: code.language || 'bdscript',
+          messageId: code.messageId
+        });
+        onClose();
+        toast('Saved to Saved code.', 'success');
+      }
     } catch (err) {
-      toast((err as Error).message, 'error');
+      if (err instanceof ApiError && err.code === 'name_taken' && err.details.existing) {
+        setConflict(err.details.existing as { id: string; title: string });
+      } else {
+        toast((err as Error).message, 'error');
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  if (conflict) {
+    return (
+      <Modal title="Update saved code?" onClose={onClose}>
+        <p>
+          You already have saved code named <strong>{conflict.title}</strong>. Update it with this code? It&apos;s saved
+          as a new version, so you can go back to the current one.
+        </p>
+        <div className="row end">
+          <button type="button" className="btn" onClick={() => setConflict(null)}>
+            Back
+          </button>
+          <button className="btn primary" disabled={busy} onClick={() => void submit()}>
+            Update
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal title="Save code" onClose={onClose}>
@@ -537,30 +772,66 @@ function SaveCodeModal({
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          void submit();
         }}
       >
-        <label className="field">
-          <span className="row" style={{ gap: 6 }}>
-            Name {suggesting && !edited.current && <Spinner small />}
-          </span>
-          <input
-            autoFocus
-            value={title}
-            maxLength={120}
-            placeholder={suggesting ? 'Suggesting a name…' : 'What does this code do?'}
-            onChange={(e) => {
-              edited.current = true;
-              setTitle(e.target.value);
-            }}
-          />
-        </label>
+        {hasSaved && (
+          <div className="segmented" role="radiogroup" aria-label="Save as">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'new'}
+              className={mode === 'new' ? 'active' : ''}
+              onClick={() => setMode('new')}
+            >
+              New saved code
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'update'}
+              className={mode === 'update' ? 'active' : ''}
+              onClick={() => setMode('update')}
+            >
+              Update existing
+            </button>
+          </div>
+        )}
+        {mode === 'new' ? (
+          <label className="field">
+            <span className="row" style={{ gap: 6 }}>
+              Name {suggesting && !edited.current && <Spinner small />}
+            </span>
+            <input
+              autoFocus
+              value={title}
+              maxLength={120}
+              placeholder={suggesting ? 'Suggesting a name…' : 'What does this code do?'}
+              onChange={(e) => {
+                edited.current = true;
+                setTitle(e.target.value);
+              }}
+            />
+          </label>
+        ) : (
+          <div className="field">
+            <span>Saved code to update</span>
+            <Select
+              value={target}
+              onChange={setTarget}
+              placeholder="Choose saved code…"
+              aria-label="Saved code to update"
+              options={options.map((a) => ({ value: a.id, label: a.title, hint: `v${a.versions ?? 1}` }))}
+            />
+            <span className="hint">This code becomes its next version. Older versions are kept for 30 days.</span>
+          </div>
+        )}
         <div className="row end">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || !title.trim()}>
-            Save
+          <button className="btn primary" disabled={busy || (mode === 'new' ? !title.trim() : !target)}>
+            {mode === 'new' ? 'Save' : 'Update'}
           </button>
         </div>
       </form>

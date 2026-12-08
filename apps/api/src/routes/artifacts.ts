@@ -1,46 +1,140 @@
-import { and, desc, eq, lt, max } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { artifacts, artifactVersions, chats, messages } from '../db/schema.js';
+import type { Db } from '../db/index.js';
+import { artifacts, artifactVersions, chats, messages, type CodeRef } from '../db/schema.js';
 import { currentUser, HttpError, parse } from '../http.js';
 import { CODE_NAME_PROMPT, cleanCodeName, titleFrom } from '../chat-utils.js';
 import type { Deps } from '../server.js';
 
-const CODE_MAX = 50_000;
+export const CODE_MAX = 50_000;
+/** Days the trash and replaced versions are kept. */
+export const TRASH_DAYS = 30;
+const DAY_MS = 86_400_000;
 const id = z.object({ id: z.uuid() });
+const ids = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
 const title = z.string().trim().min(1).max(120);
 
-/** Saved code ("artifacts"): saved only when the user asks, with a version per save. */
+type ArtifactRow = typeof artifacts.$inferSelect;
+
+/** Names are unique per user among saved code that isn't in the trash (case and spacing ignored). */
+const sameName = (value: string) => sql`lower(btrim(${artifacts.title})) = lower(btrim(${value}))`;
+
+function nameTaken(existing: Pick<ArtifactRow, 'id' | 'title'>): HttpError {
+  return new HttpError(409, 'name_taken', `You already have saved code named “${existing.title}”.`, {
+    existing: { id: existing.id, title: existing.title }
+  });
+}
+
+/** Delete trash and replaced versions older than `TRASH_DAYS`. Runs at start and hourly. */
+export async function purgeExpiredCode(db: Db, now = new Date()) {
+  const cutoff = new Date(now.getTime() - TRASH_DAYS * DAY_MS);
+  const trash = await db
+    .delete(artifacts)
+    .where(and(isNotNull(artifacts.deletedAt), lt(artifacts.deletedAt, cutoff)))
+    .returning({ id: artifacts.id });
+  const versions = await db
+    .delete(artifactVersions)
+    .where(and(isNotNull(artifactVersions.supersededAt), lt(artifactVersions.supersededAt, cutoff)))
+    .returning({ id: artifactVersions.id });
+  return { artifacts: trash.length, versions: versions.length };
+}
+
+/** The latest code of saved code the user owns (not in the trash), as @ attachments for a question. */
+export async function loadCodeRefs(db: Db, userId: bigint, refIds: string[]): Promise<CodeRef[]> {
+  if (!refIds.length) return [];
+  const rows = await db
+    .select({
+      id: artifacts.id,
+      title: artifacts.title,
+      language: artifacts.language,
+      version: artifactVersions.version,
+      code: artifactVersions.code
+    })
+    .from(artifacts)
+    .innerJoin(
+      artifactVersions,
+      and(eq(artifactVersions.artifact, artifacts.id), isNull(artifactVersions.supersededAt))
+    )
+    .where(and(inArray(artifacts.id, refIds), eq(artifacts.user, userId), isNull(artifacts.deletedAt)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const missing = refIds.filter((r) => !byId.has(r));
+  if (missing.length) throw new HttpError(404, 'not_found', 'Some of the attached saved code no longer exists.');
+  return refIds.map((r) => byId.get(r)!);
+}
+
+/** Add `code` as the next version of an artifact; the previous latest starts its 30 days. */
+async function addVersion(db: Db, artifactId: string, code: string, note: string | null | undefined) {
+  return db.transaction(async (tx) => {
+    const [latest] = await tx
+      .select({ version: max(artifactVersions.version) })
+      .from(artifactVersions)
+      .where(eq(artifactVersions.artifact, artifactId));
+    const now = new Date();
+    await tx
+      .update(artifactVersions)
+      .set({ supersededAt: now })
+      .where(and(eq(artifactVersions.artifact, artifactId), isNull(artifactVersions.supersededAt)));
+    const [created] = await tx
+      .insert(artifactVersions)
+      .values({ artifact: artifactId, version: (latest?.version ?? 0) + 1, code, note: note || null })
+      .returning();
+    await tx.update(artifacts).set({ updatedAt: now }).where(eq(artifacts.id, artifactId));
+    return created!;
+  });
+}
+
+/** Saved code ("artifacts"): saved only when the user asks, with a version per save, and a trash. */
 export const artifactRoutes =
   (deps: Deps): FastifyPluginAsync =>
   async (app) => {
     const { db } = deps;
 
-    const owned = async (userId: bigint, artifactId: string) => {
+    const owned = async (userId: bigint, artifactId: string, where: 'active' | 'trash' | 'any' = 'active') => {
       const [row] = await db
         .select()
         .from(artifacts)
         .where(and(eq(artifacts.id, artifactId), eq(artifacts.user, userId)));
-      if (!row) throw new HttpError(404, 'not_found', 'Saved code not found.');
+      if (!row || (where === 'active' && row.deletedAt) || (where === 'trash' && !row.deletedAt)) {
+        throw new HttpError(404, 'not_found', where === 'trash' ? 'Not in the trash.' : 'Saved code not found.');
+      }
       return row;
     };
 
+    const findByName = async (userId: bigint, name: string, except?: string) => {
+      const [row] = await db
+        .select({ id: artifacts.id, title: artifacts.title })
+        .from(artifacts)
+        .where(
+          and(
+            eq(artifacts.user, userId),
+            isNull(artifacts.deletedAt),
+            sameName(name),
+            ...(except ? [ne(artifacts.id, except)] : [])
+          )
+        );
+      return row ?? null;
+    };
+
+    /** Saved code, or the trash with `?trash=1`. */
     app.get('/api/artifacts', async (request) => {
       const user = currentUser(request);
+      const trash = parse(z.object({ trash: z.enum(['0', '1']).optional() }), request.query).trash === '1';
       const rows = await db
         .select({
           id: artifacts.id,
           title: artifacts.title,
           language: artifacts.language,
           updatedAt: artifacts.updatedAt,
+          deletedAt: artifacts.deletedAt,
           versions: max(artifactVersions.version)
         })
         .from(artifacts)
         .leftJoin(artifactVersions, eq(artifactVersions.artifact, artifacts.id))
-        .where(eq(artifacts.user, user.id))
+        .where(and(eq(artifacts.user, user.id), trash ? isNotNull(artifacts.deletedAt) : isNull(artifacts.deletedAt)))
         .groupBy(artifacts.id)
-        .orderBy(desc(artifacts.updatedAt));
-      return { artifacts: rows };
+        .orderBy(desc(trash ? artifacts.deletedAt : artifacts.updatedAt));
+      return { artifacts: rows, keepDays: TRASH_DAYS };
     });
 
     /**
@@ -114,6 +208,7 @@ export const artifactRoutes =
       }
     });
 
+    /** Save new code. A name already in use is refused with `name_taken` (the UI offers an update). */
     app.post('/api/artifacts', async (request, reply) => {
       const user = currentUser(request);
       const body = parse(
@@ -133,6 +228,8 @@ export const artifactRoutes =
           .where(and(eq(messages.id, body.messageId), eq(chats.user, user.id)));
         if (!message) throw new HttpError(404, 'not_found', 'Message not found.');
       }
+      const existing = await findByName(user.id, body.title);
+      if (existing) throw nameTaken(existing);
       const artifact = await db.transaction(async (tx) => {
         const [created] = await tx
           .insert(artifacts)
@@ -152,7 +249,7 @@ export const artifactRoutes =
         .from(artifactVersions)
         .where(eq(artifactVersions.artifact, artifact.id))
         .orderBy(desc(artifactVersions.version));
-      return { artifact, versions };
+      return { artifact, versions, keepDays: TRASH_DAYS };
     });
 
     /** Save new code as the next version. */
@@ -163,18 +260,22 @@ export const artifactRoutes =
         z.object({ code: z.string().min(1).max(CODE_MAX), note: z.string().max(200).optional() }),
         request.body
       );
-      const version = await db.transaction(async (tx) => {
-        const [latest] = await tx
-          .select({ version: max(artifactVersions.version) })
-          .from(artifactVersions)
-          .where(eq(artifactVersions.artifact, artifact.id));
-        const [created] = await tx
-          .insert(artifactVersions)
-          .values({ artifact: artifact.id, version: (latest?.version ?? 0) + 1, code: body.code, note: body.note })
-          .returning();
-        await tx.update(artifacts).set({ updatedAt: new Date() }).where(eq(artifacts.id, artifact.id));
-        return created!;
-      });
+      const version = await addVersion(db, artifact.id, body.code, body.note);
+      return reply.status(201).send({ version });
+    });
+
+    /** Go back to an older version: its code becomes the new latest version (nothing is lost). */
+    app.post('/api/artifacts/:id/revert', async (request, reply) => {
+      const user = currentUser(request);
+      const artifact = await owned(user.id, parse(id, request.params).id);
+      const body = parse(z.object({ version: z.number().int().positive() }), request.body);
+      const [old] = await db
+        .select()
+        .from(artifactVersions)
+        .where(and(eq(artifactVersions.artifact, artifact.id), eq(artifactVersions.version, body.version)));
+      if (!old) throw new HttpError(404, 'not_found', 'That version no longer exists.');
+      if (!old.supersededAt) throw new HttpError(400, 'already_latest', 'That is already the latest version.');
+      const version = await addVersion(db, artifact.id, old.code, `Restored version ${old.version}`);
       return reply.status(201).send({ version });
     });
 
@@ -182,6 +283,8 @@ export const artifactRoutes =
       const user = currentUser(request);
       const artifact = await owned(user.id, parse(id, request.params).id);
       const body = parse(z.object({ title }), request.body);
+      const existing = await findByName(user.id, body.title, artifact.id);
+      if (existing) throw nameTaken(existing);
       const [updated] = await db
         .update(artifacts)
         .set({ title: body.title, updatedAt: new Date() })
@@ -190,10 +293,75 @@ export const artifactRoutes =
       return { artifact: updated };
     });
 
+    /** Move to the trash (kept `TRASH_DAYS`). */
     app.delete('/api/artifacts/:id', async (request) => {
       const user = currentUser(request);
       const artifact = await owned(user.id, parse(id, request.params).id);
-      await db.delete(artifacts).where(eq(artifacts.id, artifact.id));
+      await db.update(artifacts).set({ deletedAt: new Date() }).where(eq(artifacts.id, artifact.id));
       return { ok: true };
+    });
+
+    /** Move several to the trash. */
+    app.post('/api/artifacts/trash', async (request) => {
+      const user = currentUser(request);
+      const body = parse(ids, request.body);
+      const rows = await db
+        .update(artifacts)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(artifacts.user, user.id), inArray(artifacts.id, body.ids), isNull(artifacts.deletedAt)))
+        .returning({ id: artifacts.id });
+      return { trashed: rows.length };
+    });
+
+    /**
+     * Restore from the trash. If saved code with the same name exists, this fails with `name_taken`
+     * unless `override` is set: then that one moves to the trash in its place.
+     */
+    app.post('/api/artifacts/:id/restore', async (request) => {
+      const user = currentUser(request);
+      const artifact = await owned(user.id, parse(id, request.params).id, 'trash');
+      const body = parse(z.object({ override: z.boolean().default(false) }), request.body ?? {});
+      const existing = await findByName(user.id, artifact.title, artifact.id);
+      if (existing && !body.override) throw nameTaken(existing);
+      await db.transaction(async (tx) => {
+        if (existing) await tx.update(artifacts).set({ deletedAt: new Date() }).where(eq(artifacts.id, existing.id));
+        await tx.update(artifacts).set({ deletedAt: null }).where(eq(artifacts.id, artifact.id));
+      });
+      return { ok: true, replaced: existing };
+    });
+
+    /** Restore several; ones whose name is taken are left in the trash and listed in `conflicts`. */
+    app.post('/api/artifacts/restore', async (request) => {
+      const user = currentUser(request);
+      const body = parse(ids, request.body);
+      const rows = await db
+        .select({ id: artifacts.id, title: artifacts.title })
+        .from(artifacts)
+        .where(and(eq(artifacts.user, user.id), inArray(artifacts.id, body.ids), isNotNull(artifacts.deletedAt)));
+      const restored: string[] = [];
+      const conflicts: { id: string; title: string }[] = [];
+      const claimed = new Set<string>();
+      for (const row of rows) {
+        const key = row.title.trim().toLowerCase();
+        if (claimed.has(key) || (await findByName(user.id, row.title))) {
+          conflicts.push(row);
+          continue;
+        }
+        claimed.add(key);
+        restored.push(row.id);
+      }
+      if (restored.length) await db.update(artifacts).set({ deletedAt: null }).where(inArray(artifacts.id, restored));
+      return { restored: restored.length, conflicts };
+    });
+
+    /** Delete for good (only from the trash). */
+    app.post('/api/artifacts/purge', async (request) => {
+      const user = currentUser(request);
+      const body = parse(ids, request.body);
+      const rows = await db
+        .delete(artifacts)
+        .where(and(eq(artifacts.user, user.id), inArray(artifacts.id, body.ids), isNotNull(artifacts.deletedAt)))
+        .returning({ id: artifacts.id });
+      return { deleted: rows.length };
     });
   };

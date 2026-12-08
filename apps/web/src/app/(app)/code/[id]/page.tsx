@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CodeTools } from '@/components/code-tools';
-import { EditIcon, PlayIcon, TrashIcon } from '@/components/icons';
+import { EditIcon, PlayIcon, RestoreIcon, TrashIcon } from '@/components/icons';
 import { Markdown } from '@/components/markdown';
 import { Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
 import { del, patch, post } from '@/lib/api';
@@ -18,9 +18,11 @@ export default function ArtifactPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { data, error, loading, reload, setData } = useApi<{ artifact: Artifact; versions: ArtifactVersion[] }>(
-    `/api/artifacts/${id}`
-  );
+  const { data, error, loading, reload, setData } = useApi<{
+    artifact: Artifact;
+    versions: ArtifactVersion[];
+    keepDays: number;
+  }>(`/api/artifacts/${id}`);
   const [selected, setSelected] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -28,6 +30,7 @@ export default function ArtifactPage() {
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reverting, setReverting] = useState(false);
 
   useEffect(() => {
     if (data && selected === null) setSelected(data.versions[0]?.version ?? null);
@@ -46,7 +49,7 @@ export default function ArtifactPage() {
   if (loading && !data) return <Loading />;
   if (!data) return null;
 
-  const { artifact, versions } = data;
+  const { artifact, versions, keepDays } = data;
   const version = versions.find((v) => v.version === selected) ?? versions[0];
   const latest = versions[0];
   const isBdscript = ['bdscript', 'bds', 'bdfd', ''].includes(artifact.language);
@@ -54,11 +57,14 @@ export default function ArtifactPage() {
   const saveVersion = async () => {
     setSaving(true);
     try {
-      await post(`/api/artifacts/${artifact.id}/versions`, { code: draft, note: note.trim() || undefined });
+      const res = await post<{ version: ArtifactVersion }>(`/api/artifacts/${artifact.id}/versions`, {
+        code: draft,
+        note: note.trim() || undefined
+      });
       setEditing(false);
       setNote('');
-      setSelected(null);
       await reload();
+      setSelected(res.version.version);
       toast('Saved as a new version.', 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -110,7 +116,7 @@ export default function ArtifactPage() {
                   options={versions.map((v) => ({
                     value: v.version,
                     label: `Version ${v.version}${v.version === latest?.version ? ' (latest)' : ''}`,
-                    hint: dateTime(v.createdAt)
+                    hint: v.supersededAt ? `kept until ${keptUntil(v.supersededAt, keepDays)}` : dateTime(v.createdAt)
                   }))}
                 />
               </div>
@@ -130,6 +136,17 @@ export default function ArtifactPage() {
               <p className="muted small" style={{ margin: 0 }}>
                 {version.note}
               </p>
+            )}
+            {version?.supersededAt && !editing && (
+              <div className="notice row between" style={{ gap: 10 }}>
+                <span className="small">
+                  An older version, saved {dateTime(version.createdAt)}. Older versions are kept for {keepDays} days
+                  after they&apos;re replaced (this one until {keptUntil(version.supersededAt, keepDays)}).
+                </span>
+                <button className="btn small" onClick={() => setReverting(true)}>
+                  <RestoreIcon size={14} /> Restore this version
+                </button>
+              </div>
             )}
             {editing ? (
               <div className="stack">
@@ -188,8 +205,35 @@ export default function ArtifactPage() {
               const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
                 title
               });
-              setData({ artifact: updated, versions });
+              setData({ artifact: updated, versions, keepDays });
               setRenaming(false);
+            } catch (err) {
+              toast((err as Error).message, 'error');
+            }
+          }}
+        />
+      )}
+      {reverting && version && (
+        <ConfirmModal
+          title={`Restore version ${version.version}?`}
+          tone="primary"
+          confirmLabel="Restore"
+          text={
+            <>
+              Its code becomes version {(latest?.version ?? 0) + 1}, the new latest. Nothing is lost: the current
+              version stays in the list.
+            </>
+          }
+          onClose={() => setReverting(false)}
+          onConfirm={async () => {
+            try {
+              const res = await post<{ version: ArtifactVersion }>(`/api/artifacts/${artifact.id}/revert`, {
+                version: version.version
+              });
+              setReverting(false);
+              await reload();
+              setSelected(res.version.version);
+              toast(`Restored version ${version.version}.`, 'success');
             } catch (err) {
               toast((err as Error).message, 'error');
             }
@@ -201,14 +245,14 @@ export default function ArtifactPage() {
           title="Delete saved code?"
           text={
             <>
-              <strong>{artifact.title}</strong> and all {versions.length} version{versions.length === 1 ? '' : 's'} will
-              be deleted.
+              <strong>{artifact.title}</strong> moves to the trash. You can restore it from there for {keepDays} days.
             </>
           }
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             try {
               await del(`/api/artifacts/${artifact.id}`);
+              toast('Moved to the trash.', 'success');
               router.push('/code');
             } catch (err) {
               toast((err as Error).message, 'error');
@@ -218,4 +262,13 @@ export default function ArtifactPage() {
       )}
     </div>
   );
+}
+
+const DAY_MS = 86_400_000;
+
+function keptUntil(supersededAt: string, keepDays: number): string {
+  return new Date(new Date(supersededAt).getTime() + keepDays * DAY_MS).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric'
+  });
 }

@@ -9,6 +9,7 @@ import { connectDb } from './db/index.js';
 import { DiscordClient } from './discord.js';
 import { ModelCatalog, policyFromSettings } from './models.js';
 import { defaultSettings, SettingsService } from './settings.js';
+import { purgeExpiredCode } from './routes/artifacts.js';
 import { buildServer } from './server.js';
 import { AccessService, SessionService, UsageService } from './services.js';
 
@@ -64,6 +65,14 @@ startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
 });
 
 await app.listen({ port: config.PORT, host: config.HOST });
+
+// The trash and replaced versions of saved code are kept 30 days.
+const purge = () =>
+  purgeExpiredCode(db)
+    .then((n) => (n.artifacts || n.versions) && app.log.info(n, 'purged expired saved code'))
+    .catch((err: unknown) => app.log.error({ err }, 'purging saved code failed'));
+void purge();
+setInterval(purge, 3_600_000).unref();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

@@ -87,10 +87,21 @@ export const messages = web.table(
     askedByName: text('asked_by_name'),
     /** Imported from `ai_exchange_log`. */
     exchangeId: uuid('exchange_id'),
+    /** User messages: saved code attached with @ (a snapshot, so the chat history stays the same). */
+    refs: jsonb('refs').$type<CodeRef[]>(),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
   },
   (t) => [index('messages_chat_created_idx').on(t.chat, t.createdAt)]
 );
+
+/** Saved code attached to a question with @. */
+export interface CodeRef {
+  id: string;
+  title: string;
+  version: number;
+  language: string;
+  code: string;
+}
 
 /** Saved code. Saved only when the user asks; each save of new code is a version. */
 export const artifacts = web.table(
@@ -105,7 +116,9 @@ export const artifacts = web.table(
     /** The chat message the code was first saved from, if any. */
     sourceMessage: uuid('source_message').references(() => messages.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+    /** In the trash since then; deleted for good after `TRASH_DAYS`. */
+    deletedAt: timestamp('deleted_at', { mode: 'date' })
   },
   (t) => [index('artifacts_user_updated_idx').on(t.user, t.updatedAt)]
 );
@@ -120,7 +133,9 @@ export const artifactVersions = web.table(
     version: integer('version').notNull(),
     code: text('code').notNull(),
     note: text('note'),
-    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    /** When a newer version replaced it; deleted `TRASH_DAYS` later. Null for the latest version. */
+    supersededAt: timestamp('superseded_at', { mode: 'date' })
   },
   (t) => [uniqueIndex('artifact_versions_artifact_version_idx').on(t.artifact, t.version)]
 );

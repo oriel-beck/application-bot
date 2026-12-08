@@ -44,9 +44,35 @@ export function cleanCodeName(reply: string | null | undefined): string | null {
   return name;
 }
 
+/** Most code that can be attached to one question with @ (characters, all attachments together). */
+export const REFS_MAX_CHARS = 40_000;
+export const REFS_MAX = 5;
+
+/** A question with its @-attached saved code appended, as the model sees it. */
+export function withCodeRefs(
+  content: string,
+  refs: { title: string; version: number; language: string; code: string }[] | null | undefined
+): string {
+  if (!refs?.length) return content;
+  const blocks = refs.map((r) => {
+    const fence = r.code.includes('```') ? '~~~~' : '```';
+    return `Saved code "${r.title}" (version ${r.version}):\n${fence}${r.language || 'bdscript'}\n${r.code}\n${fence}`;
+  });
+  return `${content}\n\n---\nThe user attached this saved code:\n\n${blocks.join('\n\n')}`;
+}
+
 /** The answer loop's history: finished turns only, newest `HISTORY_TURNS`, starting with a question. */
-export function historyFrom(rows: { role: 'user' | 'assistant'; content: string; status: string }[]): ChatTurn[] {
-  const turns = rows.filter((r) => r.status === 'complete').map((r) => ({ role: r.role, content: r.content }));
+export function historyFrom(
+  rows: {
+    role: 'user' | 'assistant';
+    content: string;
+    status: string;
+    refs?: Parameters<typeof withCodeRefs>[1];
+  }[]
+): ChatTurn[] {
+  const turns = rows
+    .filter((r) => r.status === 'complete')
+    .map((r) => ({ role: r.role, content: r.role === 'user' ? withCodeRefs(r.content, r.refs) : r.content }));
   const recent = turns.slice(-HISTORY_TURNS);
   while (recent[0]?.role === 'assistant') recent.shift();
   return recent;

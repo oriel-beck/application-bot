@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
 import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
-import { classifyFailure, cleanCodeName, historyFrom, titleFrom } from './chat-utils.js';
+import { classifyFailure, cleanCodeName, historyFrom, titleFrom, withCodeRefs } from './chat-utils.js';
 
 describe('titleFrom', () => {
   it('uses the first words of the question, without code', () => {
@@ -58,5 +58,25 @@ describe('cleanCodeName', () => {
     expect(cleanCodeName('')).toBeNull();
     expect(cleanCodeName(null)).toBeNull();
     expect(cleanCodeName('x'.repeat(100))).toBeNull();
+  });
+});
+
+describe('withCodeRefs', () => {
+  const ref = { title: 'Ban command', version: 2, language: 'bdscript', code: '$ban[$mentioned[1]]' };
+  it('leaves a question without attachments alone', () => {
+    expect(withCodeRefs('hi', [])).toBe('hi');
+    expect(withCodeRefs('hi', null)).toBe('hi');
+  });
+  it('appends attached code in a fenced block', () => {
+    const out = withCodeRefs('Fix this', [ref]);
+    expect(out).toContain('Fix this');
+    expect(out).toContain('Saved code "Ban command" (version 2):\n```bdscript\n$ban[$mentioned[1]]\n```');
+  });
+  it('uses another fence when the code contains backticks', () => {
+    expect(withCodeRefs('q', [{ ...ref, code: '```' }])).toContain('~~~~bdscript\n```\n~~~~');
+  });
+  it('expands attachments in the history', () => {
+    const history = historyFrom([{ role: 'user', content: 'Fix this', status: 'complete', refs: [ref] }]);
+    expect(history[0]!.content).toContain('$ban[$mentioned[1]]');
   });
 });
