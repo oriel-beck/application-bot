@@ -1,12 +1,6 @@
 CREATE TYPE "public"."ai_access_role_mode" AS ENUM('allow', 'block');--> statement-breakpoint
+CREATE TYPE "public"."ai_access_user_status" AS ENUM('allowed', 'blocked', 'restricted');--> statement-breakpoint
 CREATE TYPE "public"."ai_exchange_kind" AS ENUM('support_thread', 'intl_thread', 'ticket');--> statement-breakpoint
-CREATE TABLE "ai_access_blocked_users" (
-	"user" bigint PRIMARY KEY NOT NULL,
-	"reason" varchar(500),
-	"added_by" bigint NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "ai_access_limits" (
 	"role" bigint PRIMARY KEY NOT NULL,
 	"session_usd" double precision NOT NULL,
@@ -20,6 +14,18 @@ CREATE TABLE "ai_access_roles" (
 	"mode" "ai_access_role_mode" NOT NULL,
 	"added_by" bigint NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "ai_access_users" (
+	"user" bigint PRIMARY KEY NOT NULL,
+	"status" "ai_access_user_status",
+	"reason" varchar(500),
+	"session_usd" double precision,
+	"weekly_usd" double precision,
+	"premium" boolean DEFAULT false NOT NULL,
+	"premium_until" timestamp,
+	"updated_by" bigint NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "ai_exchange_log" (

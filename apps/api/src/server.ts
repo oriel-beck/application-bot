@@ -15,6 +15,8 @@ import { authRoutes, SESSION_COOKIE } from './routes/auth.js';
 import { chatRoutes } from './routes/chats.js';
 import { toolRoutes } from './routes/tools.js';
 import type { AccessService, SessionService, UsageService } from './services.js';
+import type { SettingsService } from './settings.js';
+import { adminRoutes } from './routes/admin.js';
 
 export interface Deps {
   config: Config;
@@ -25,6 +27,7 @@ export interface Deps {
   access: AccessService;
   sessions: SessionService;
   usage: UsageService;
+  settings: SettingsService;
   catalog: ModelCatalog;
   alerter: Alerter;
 }
@@ -70,8 +73,14 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   app.addHook('preHandler', async (request) => {
     const token = request.cookies[SESSION_COOKIE];
     if (token) request.user = await deps.sessions.user(token);
-    if (PUBLIC_ROUTES.has(request.routeOptions.url ?? '')) return;
+    const route = request.routeOptions.url ?? '';
+    if (PUBLIC_ROUTES.has(route)) return;
     await requireAccess(request, deps);
+    // Maintenance: only admins (anyone with a scope) can use the site.
+    if (!request.access!.scopes.length) {
+      const maintenance = await deps.settings.get('maintenance');
+      if (maintenance.enabled) throw new HttpError(503, 'maintenance', maintenance.message);
+    }
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -90,6 +99,7 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   await app.register(toolRoutes(deps));
   await app.register(chatRoutes(deps));
   await app.register(artifactRoutes(deps));
+  await app.register(adminRoutes(deps));
   return app;
 }
 

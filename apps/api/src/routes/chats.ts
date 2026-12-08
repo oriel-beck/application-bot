@@ -2,7 +2,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { usageOf, type RagEvent } from '@application-bot/bdfd-core/ai/rag.service.js';
-import { classifyFailure, historyFrom, QUESTION_MAX, titleFrom } from '../chat-utils.js';
+import { classifyFailure, historyFrom, QUESTION_MAX, RESTRICTED_MESSAGE, titleFrom } from '../chat-utils.js';
 import { chats, messages } from '../db/schema.js';
 import { importExchanges } from '../exchanges.js';
 import { currentUser, HttpError, openEventStream, parse } from '../http.js';
@@ -115,12 +115,18 @@ export const chatRoutes =
         request.body
       );
 
-      if (running.has(userKey)) throw new HttpError(409, 'busy', 'Wait for the current answer to finish.');
-      const model = body.model ?? chat.model ?? config.DEFAULT_MODEL;
-      if (!(await deps.catalog.usable(model))) {
-        throw new HttpError(400, 'model_unavailable', 'That model is not available on this site.');
+      const access = request.access!;
+      if (!access.canAsk) {
+        throw new HttpError(403, 'restricted', RESTRICTED_MESSAGE, { reason: access.restrictedReason ?? null });
       }
-      const limits = checkLimits(await deps.usage.windows(user.id, request.access!.limits));
+      if (running.has(userKey)) throw new HttpError(409, 'busy', 'Wait for the current answer to finish.');
+      const model = body.model ?? chat.model ?? (await deps.settings.get('models')).defaultModel;
+      if (!(await deps.catalog.usable(model, access.premium))) {
+        throw (await deps.catalog.usable(model, true))
+          ? new HttpError(403, 'premium_model', 'That model is only available to premium accounts.')
+          : new HttpError(400, 'model_unavailable', 'That model is not available on this site.');
+      }
+      const limits = checkLimits(await deps.usage.windows(user.id, access.limits));
       if (!limits.ok) {
         throw new HttpError(
           429,
@@ -136,7 +142,7 @@ export const chatRoutes =
         await deps.alerter.send({
           key: 'daily-cap',
           title: 'BDFD AI: daily cap reached',
-          message: `The site spent its $${config.DAILY_CAP_USD} daily cap; questions are refused until 00:00 UTC.`,
+          message: `The site spent its $${(await deps.settings.get('limits')).dailyCapUsd} daily cap; questions are refused until 00:00 UTC.`,
           priority: 'high'
         });
         throw new HttpError(503, 'daily_cap', 'The site has reached its usage for today. Please come back tomorrow.');

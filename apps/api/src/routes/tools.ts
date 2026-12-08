@@ -17,9 +17,15 @@ export const toolRoutes =
     /** Recommended models, plus a search over every model the site can run. */
     app.get('/api/models', async (request) => {
       const { q } = parse(z.object({ q: z.string().max(100).optional() }), request.query);
-      const [recommended, all] = await Promise.all([deps.catalog.recommended(), deps.catalog.all()]);
+      const premium = request.access?.premium ?? false;
+      const [recommended, all, models] = await Promise.all([
+        deps.catalog.recommended(premium),
+        deps.catalog.all(),
+        deps.settings.get('models')
+      ]);
       return {
-        defaultModel: deps.config.DEFAULT_MODEL,
+        defaultModel: models.defaultModel,
+        premium,
         recommended,
         results: q !== undefined ? searchModels(all, q) : []
       };

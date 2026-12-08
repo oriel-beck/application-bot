@@ -16,10 +16,10 @@ Both paths share `processAiRequest` in `src/lib/bdfd-ai/process-request.ts`.
 - **Exchange log:** every answered mention/reply question (not `/ai` or `/search ai`) is also written to `ai_exchange_log` (guild, channel, kind, thread/channel name, post owner, asker + display name, question, answer, wiki `sources`). The website imports these into the owner's and the asker's chats (`imported_at` is set then). The channel cleanup and sweep don't touch this table; rows **never imported** are deleted after 30 days (pruned on each insert, `AiConversationManager.logExchange`).
 - **`/ai-access`** (owner only, `OwnerOnly`): who may use the **website**. It never affects the bot's own AI, and the staff-application `/blacklist` doesn't affect the website.
   - `role allow|block|remove <role>`: once any role is allowed, only members with an allowed role may use the site; blocked roles always lose access.
-  - `user block <user> [reason]` / `user unblock <user>`.
+  - `user allow|block|restrict <user> [reason]` / `user reset <user>`: account rules win over role rules. `allow` = whitelisted (role rules don't apply), `block` = no access, `restrict` = read-only (they keep their chats and saved code but can't ask). `reset` clears the status; a limit override and premium (set on the site's admin pages) stay.
   - `limit set session:<USD> weekly:<USD> [role]` / `limit remove [role]`: no role = the default limit. A member gets the most generous of the default and their roles' limits (per window). With no default set, the site's built-in limits apply.
   - `show`: the rules as a V2 card (`src/lib/bdfd-ai/ai-access-format.ts`).
-  - Tables `ai_access_roles`, `ai_access_blocked_users`, `ai_access_limits` (`role` 0 = default). Every change bumps the Redis key `bdfd-web:access-version`, so the API re-checks users at once instead of after its 5-minute cache.
+  - Tables `ai_access_roles`, `ai_access_users` (status, reason, limit override, premium + `premium_until`), `ai_access_limits` (`role` 0 = default). The website's admin pages edit the same tables. Every change bumps the Redis key `bdfd-web:access-version`, so the API re-checks users at once instead of after its 5-minute cache.
 
 ## Wiki search
 

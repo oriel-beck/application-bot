@@ -24,7 +24,7 @@ Yarn workspaces (`package.json` `workspaces`):
 
 - **Importing the core:** `@application-bot/bdfd-core/ai/<file>.js` or `@application-bot/bdfd-core/sim/<file>.js`. Its `exports` map sends `types` to `src/*.ts` (so typecheck needs no build) and runtime imports to the built `dist/*.js`. Vitest aliases the package to `src/` (`vitest.config.ts`).
 - **Bot-side AI glue** stays in `apps/bot/src/lib/bdfd-ai/` (`process-request`, `response-utils`, `channel-utils`, `ai-command-access`, `cleanup-channel`, `history`, `reingest`, `bdfd-ai-register`): anything that touches Discord, Sapphire, `container`, Redis or Postgres. Keep the core free of those.
-- **The API reads bot tables** (`ai_access_*`, `ai_exchange_log`): their definitions are copied in `apps/api/src/db/bot-tables.ts`. Change them in `apps/bot/src/schema.ts` (+ a bot migration) **and** that copy. The API's own tables are in the `web` Postgres schema, with migrations in `apps/api/drizzle`.
+- **The API reads and writes bot tables** (`ai_access_*` from its admin pages, `ai_exchange_log`): their definitions are copied in `apps/api/src/db/bot-tables.ts`. Change them in `apps/bot/src/schema.ts` (+ a bot migration) **and** that copy. The API's own tables are in the `web` Postgres schema, with migrations in `apps/api/drizzle`.
 - **Builds:** `swc` is a root dev dependency, so build workspaces through root scripts (`yarn build`, `yarn build:bot`, `yarn build:api`), not `yarn workspace … build`.
 - **Repo root** keeps what deployments use: the compose files, `json/` (bind-mounted), `config.json`, `.env` (+ `.env.api` for the API), plus the shared tooling config (`eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `tsconfig.base.json`).
 

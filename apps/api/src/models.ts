@@ -26,7 +26,7 @@ export interface WebModel {
   /** USD per million tokens. */
   promptPerM: number;
   completionPerM: number;
-  /** Reserved for a future premium plan: listed, not usable. */
+  /** Only premium accounts may use it. */
   premium: boolean;
   recommended: boolean;
 }
@@ -74,10 +74,12 @@ export function buildCatalog(models: OpenRouterModel[], policy: ModelPolicy): We
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Recommended models in the configured order (missing ones skipped). */
-export function recommendedModels(catalog: WebModel[], policy: ModelPolicy): WebModel[] {
+/** Recommended models in the configured order (missing ones skipped; premium ones only for premium users). */
+export function recommendedModels(catalog: WebModel[], policy: ModelPolicy, premium = false): WebModel[] {
   const byId = new Map(catalog.map((model) => [model.id, model]));
-  return policy.recommended.map((id) => byId.get(id)).filter((model): model is WebModel => !!model && !model.premium);
+  return policy.recommended
+    .map((id) => byId.get(id))
+    .filter((model): model is WebModel => !!model && (premium || !model.premium));
 }
 
 /** Every word of `query` must appear in the ID or the name. */
@@ -93,44 +95,78 @@ export function searchModels(catalog: WebModel[], query: string, limit = 50): We
 
 const CATALOG_TTL_MS = 60 * 60 * 1000;
 
-/** The OpenRouter catalog, fetched at most once an hour (the old copy is kept if a refresh fails). */
+/**
+ * The OpenRouter catalog, fetched at most once an hour (the old copy is kept if a refresh fails),
+ * filtered with the current model settings.
+ */
 export class ModelCatalog {
-  private models: WebModel[] = [];
+  private raw: OpenRouterModel[] = [];
   private fetchedAt = 0;
   private pending: Promise<void> | null = null;
+  private built: { key: string; models: WebModel[] } | null = null;
 
   constructor(
-    private readonly policy: ModelPolicy,
+    private readonly policy: () => Promise<ModelPolicy>,
     private readonly fetchModels: () => Promise<OpenRouterModel[]> = fetchOpenRouterModels
   ) {}
 
   async all(): Promise<WebModel[]> {
     if (Date.now() - this.fetchedAt > CATALOG_TTL_MS) {
       this.pending ??= this.refresh().finally(() => (this.pending = null));
-      if (!this.models.length) await this.pending;
+      if (!this.raw.length) await this.pending;
     }
-    return this.models;
+    const policy = await this.policy();
+    const key = `${this.fetchedAt}:${JSON.stringify(policy)}`;
+    if (this.built?.key !== key) this.built = { key, models: buildCatalog(this.raw, policy) };
+    return this.built.models;
   }
 
-  /** A model users may pick now (known, not premium). */
-  async usable(id: string): Promise<WebModel | null> {
+  /** A model this user may pick: known, and not premium unless they are. */
+  async usable(id: string, premium = false): Promise<WebModel | null> {
     const model = (await this.all()).find((m) => m.id === id);
-    return model && !model.premium ? model : null;
+    return model && (premium || !model.premium) ? model : null;
   }
 
-  async recommended(): Promise<WebModel[]> {
-    return recommendedModels(await this.all(), this.policy);
+  /** The catalog under another policy (to check model settings before saving them). */
+  async preview(policy: ModelPolicy): Promise<WebModel[]> {
+    await this.all();
+    return buildCatalog(this.raw, policy);
+  }
+
+  async recommended(premium = false): Promise<WebModel[]> {
+    return recommendedModels(await this.all(), await this.policy(), premium);
   }
 
   private async refresh() {
     try {
-      this.models = buildCatalog(await this.fetchModels(), this.policy);
+      this.raw = await this.fetchModels();
       this.fetchedAt = Date.now();
     } catch (err) {
       console.error('[models] could not fetch the OpenRouter catalog:', err);
-      if (!this.models.length) throw err;
+      if (!this.raw.length) throw err;
     }
   }
+}
+
+/** The model policy from the `models` setting. */
+export function policyFromSettings(
+  models: {
+    defaultModel: string;
+    recommended: string[];
+    maxPromptPerM: number;
+    maxCompletionPerM: number;
+    premiumBlocklist: string[];
+  },
+  minContext: number
+): ModelPolicy {
+  return {
+    minContext,
+    maxPromptPerM: models.maxPromptPerM,
+    maxCompletionPerM: models.maxCompletionPerM,
+    premiumBlocklist: models.premiumBlocklist,
+    recommended: models.recommended,
+    defaultModel: models.defaultModel
+  };
 }
 
 async function fetchOpenRouterModels(): Promise<OpenRouterModel[]> {

@@ -34,8 +34,11 @@ const schema = z.object({
   /** The bot's token: membership and role checks go through the bot, so no privileged intent is needed. */
   BOT_TOKEN: z.string(),
   GUILD_ID: z.string().default('566363823137882154'),
+  /** The bot owner (shared `.env`): always has access, premium and every admin scope. */
+  OWNER: z.string().optional(),
 
   OPENROUTER_API_KEY: z.string(),
+  /** Defaults for the model settings (editable on the admin pages). */
   DEFAULT_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
   RECOMMENDED_MODELS: csv(
     'google/gemini-3.1-flash-lite,openai/gpt-6-luna,google/gemini-3.7-flash,openai/gpt-6.1-terra'
@@ -48,9 +51,12 @@ const schema = z.object({
   MAX_TOKENS: z.coerce.number().int().default(4096),
   FINAL_REASONING_TOKENS: z.coerce.number().int().default(2048),
 
-  /** Built-in limits when `/ai-access limit` set no default (USD, 5-hour session / week). */
+  /** Built-in limits when no default limit is set (`/ai-access limit` or the admin pages); USD per 5-hour session / week. */
   DEFAULT_SESSION_USD: z.coerce.number().default(0.1),
   DEFAULT_WEEKLY_USD: z.coerce.number().default(0.75),
+  /** Premium accounts get at least these (until changed on the admin pages). */
+  PREMIUM_SESSION_USD: z.coerce.number().default(0.5),
+  PREMIUM_WEEKLY_USD: z.coerce.number().default(4),
   /** All users together, per UTC day, including free repair retries. */
   DAILY_CAP_USD: z.coerce.number().default(5),
 

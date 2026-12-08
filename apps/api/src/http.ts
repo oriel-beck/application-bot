@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { AccessDecision } from './access.js';
 import type { users } from './db/schema.js';
+import type { Scope } from './scopes.js';
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -44,6 +45,15 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T
 export function currentUser(request: FastifyRequest): UserRow {
   if (!request.user) throw new HttpError(401, 'unauthenticated', 'Sign in first.');
   return request.user;
+}
+
+/** The request's user holds at least one of `anyOf` (403 `missing_scope` otherwise). */
+export function requireScope(request: FastifyRequest, ...anyOf: Scope[]): Scope[] {
+  const scopes = request.access?.scopes ?? [];
+  if (!anyOf.some((scope) => scopes.includes(scope))) {
+    throw new HttpError(403, 'missing_scope', 'You do not have permission to do this.', { required: anyOf });
+  }
+  return scopes;
 }
 
 /** Server-sent events on a hijacked reply. */

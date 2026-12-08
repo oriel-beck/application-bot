@@ -2,9 +2,19 @@ CREATE SCHEMA IF NOT EXISTS "web";
 --> statement-breakpoint
 CREATE TYPE "web"."chat_source" AS ENUM('web', 'discord');--> statement-breakpoint
 CREATE TYPE "web"."discord_kind" AS ENUM('support_thread', 'intl_thread', 'ticket');--> statement-breakpoint
+CREATE TYPE "web"."grant_subject" AS ENUM('user', 'role');--> statement-breakpoint
 CREATE TYPE "web"."message_role" AS ENUM('user', 'assistant');--> statement-breakpoint
 CREATE TYPE "web"."message_status" AS ENUM('complete', 'error', 'stopped');--> statement-breakpoint
 CREATE TYPE "web"."window_kind" AS ENUM('session', 'week');--> statement-breakpoint
+CREATE TABLE "web"."admin_grants" (
+	"subject_type" "web"."grant_subject" NOT NULL,
+	"subject_id" bigint NOT NULL,
+	"scopes" text[] NOT NULL,
+	"granted_by" bigint NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "admin_grants_subject_type_subject_id_pk" PRIMARY KEY("subject_type","subject_id")
+);
+--> statement-breakpoint
 CREATE TABLE "web"."artifact_versions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"artifact" uuid NOT NULL,
@@ -22,6 +32,15 @@ CREATE TABLE "web"."artifacts" (
 	"source_message" uuid,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "web"."audit_log" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"actor" bigint NOT NULL,
+	"action" text NOT NULL,
+	"target" text,
+	"details" jsonb,
+	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "web"."chats" (
@@ -65,6 +84,13 @@ CREATE TABLE "web"."sessions" (
 	"expires_at" timestamp NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "web"."settings" (
+	"key" text PRIMARY KEY NOT NULL,
+	"value" jsonb NOT NULL,
+	"updated_by" bigint,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "web"."usage_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user" bigint NOT NULL,
@@ -104,6 +130,7 @@ ALTER TABLE "web"."usage_events" ADD CONSTRAINT "usage_events_chat_chats_id_fk" 
 ALTER TABLE "web"."usage_windows" ADD CONSTRAINT "usage_windows_user_users_id_fk" FOREIGN KEY ("user") REFERENCES "web"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "artifact_versions_artifact_version_idx" ON "web"."artifact_versions" USING btree ("artifact","version");--> statement-breakpoint
 CREATE INDEX "artifacts_user_updated_idx" ON "web"."artifacts" USING btree ("user","updated_at");--> statement-breakpoint
+CREATE INDEX "audit_log_created_idx" ON "web"."audit_log" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "chats_user_updated_idx" ON "web"."chats" USING btree ("user","updated_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "chats_user_discord_channel_idx" ON "web"."chats" USING btree ("user","discord_channel");--> statement-breakpoint
 CREATE INDEX "messages_chat_created_idx" ON "web"."messages" USING btree ("chat","created_at");--> statement-breakpoint

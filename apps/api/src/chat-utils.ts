@@ -4,6 +4,7 @@ import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type { ChatTurn } from '@application-bot/bdfd-core/ai/types.js';
 
 export const QUESTION_MAX = 8000;
+export const RESTRICTED_MESSAGE = 'Your account can read its chats and saved code, but cannot ask new questions.';
 export const HISTORY_TURNS = 20;
 const TITLE_MAX = 60;
 

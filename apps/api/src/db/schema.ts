@@ -174,3 +174,41 @@ export const importedExchanges = web.table(
   },
   (t) => [primaryKey({ columns: [t.user, t.exchange] })]
 );
+
+/** Site settings (maintenance, models, limits): JSON per key, validated by `src/settings.ts`. */
+export const settings = web.table('settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedBy: bigint('updated_by', { mode: 'bigint' }),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
+});
+
+export const grantSubject = web.enum('grant_subject', ['user', 'role']);
+
+/** Admin scopes (`src/scopes.ts`) granted to a Discord user or a role of the BDFD server. */
+export const adminGrants = web.table(
+  'admin_grants',
+  {
+    subjectType: grantSubject('subject_type').notNull(),
+    subjectId: bigint('subject_id', { mode: 'bigint' }).notNull(),
+    scopes: text('scopes').array().notNull(),
+    grantedBy: bigint('granted_by', { mode: 'bigint' }).notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.subjectType, t.subjectId] })]
+);
+
+/** Every change made on the admin pages. */
+export const auditLog = web.table(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actor: bigint('actor', { mode: 'bigint' }).notNull(),
+    action: text('action').notNull(),
+    /** What was changed: a user/role ID, a setting key, ... */
+    target: text('target'),
+    details: jsonb('details'),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [index('audit_log_created_idx').on(t.createdAt)]
+);

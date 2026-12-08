@@ -1,25 +1,27 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, gte, sql, sum } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { evaluateAccess, type AccessDecision, type AccessRules, type UsageLimits } from './access.js';
+import { evaluateAccess, type AccessDecision, type AccessRules, type AccountRule, type UsageLimits } from './access.js';
 import type { Db } from './db/index.js';
-import { aiAccessBlockedUsers, aiAccessLimits, aiAccessRoles } from './db/bot-tables.js';
-import { sessions, usageEvents, usageWindows, users } from './db/schema.js';
+import { aiAccessLimits, aiAccessRoles, aiAccessUsers } from './db/bot-tables.js';
+import { adminGrants, sessions, usageEvents, usageWindows, users } from './db/schema.js';
+import { resolveScopes, type ScopeGrant } from './scopes.js';
+import type { SettingsService } from './settings.js';
 import type { DiscordClient } from './discord.js';
 import { activeWindow, billedCost, utcDayStart, WINDOW_MS, type WindowKind, type WindowUsage } from './limits.js';
 
-/** Bumped by the bot's `/ai-access` on every change (see apps/bot ai-access.manager.ts). */
+/** Bumped by the bot's `/ai-access` and the admin pages on every change (see apps/bot ai-access.manager.ts). */
 export const ACCESS_VERSION_KEY = 'bdfd-web:access-version';
 const ACCESS_CACHE_SECONDS = 300;
 
-/** Who may use the site, re-checked against Discord at most every 5 minutes per user. */
+/** Who may use the site and with which scopes, re-checked against Discord at most every 5 minutes per user. */
 export class AccessService {
   constructor(
     private readonly db: Db,
     private readonly redis: Redis,
     private readonly discord: DiscordClient,
-    private readonly guildId: string,
-    private readonly fallback: UsageLimits
+    private readonly settings: SettingsService,
+    private readonly options: { guildId: string; ownerId?: string; fallback: UsageLimits }
   ) {}
 
   async check(userId: string): Promise<AccessDecision> {
@@ -28,28 +30,60 @@ export class AccessService {
     const cached = await this.redis.get(key);
     if (cached) return JSON.parse(cached) as AccessDecision;
 
-    const [roles, rules] = await Promise.all([this.discord.memberRoles(this.guildId, userId), this.rules()]);
-    const decision = evaluateAccess(userId, roles, rules, this.fallback);
+    const [memberRoles, rules, account, grants, limits] = await Promise.all([
+      this.discord.memberRoles(this.options.guildId, userId),
+      this.rules(),
+      this.account(userId),
+      this.grants(),
+      this.settings.get('limits')
+    ]);
+    const decision = evaluateAccess({
+      userId,
+      memberRoles,
+      rules,
+      account,
+      isOwner: userId === this.options.ownerId,
+      scopes: resolveScopes(userId, memberRoles, grants, this.options.ownerId),
+      fallback: this.options.fallback,
+      premiumLimits: { sessionUsd: limits.premiumSessionUsd, weeklyUsd: limits.premiumWeeklyUsd },
+      now: new Date()
+    });
     await this.redis.set(key, JSON.stringify(decision), 'EX', ACCESS_CACHE_SECONDS);
     return decision;
   }
 
-  private async rules(): Promise<AccessRules> {
-    const [roles, blocked, limits] = await Promise.all([
+  /** Make every user's next request re-check their access (after any rule, grant or limit change). */
+  async invalidate() {
+    await this.redis.incr(ACCESS_VERSION_KEY);
+  }
+
+  async account(userId: string): Promise<AccountRule | null> {
+    const [row] = await this.db
+      .select()
+      .from(aiAccessUsers)
+      .where(eq(aiAccessUsers.user, BigInt(userId)));
+    return row ?? null;
+  }
+
+  async rules(): Promise<AccessRules> {
+    const [roles, limits] = await Promise.all([
       this.db.select().from(aiAccessRoles),
-      this.db.select().from(aiAccessBlockedUsers),
       this.db.select().from(aiAccessLimits)
     ]);
     return {
       allowRoles: roles.filter((r) => r.mode === 'allow').map((r) => r.role.toString()),
       blockRoles: roles.filter((r) => r.mode === 'block').map((r) => r.role.toString()),
-      blockedUsers: new Map(blocked.map((b) => [b.user.toString(), b.reason])),
       limits: limits.map((l) => ({
         role: l.role === 0n ? null : l.role.toString(),
         sessionUsd: l.sessionUsd,
         weeklyUsd: l.weeklyUsd
       }))
     };
+  }
+
+  private async grants(): Promise<ScopeGrant[]> {
+    const rows = await this.db.select().from(adminGrants);
+    return rows.map((g) => ({ subjectType: g.subjectType, subjectId: g.subjectId.toString(), scopes: g.scopes }));
   }
 }
 
@@ -88,7 +122,7 @@ export class SessionService {
 export class UsageService {
   constructor(
     private readonly db: Db,
-    private readonly dailyCapUsd: number
+    private readonly settings: SettingsService
   ) {}
 
   /** Billed usage in the user's running windows. */
@@ -141,7 +175,21 @@ export class UsageService {
   }
 
   async dailyCapReached(now = new Date()): Promise<boolean> {
-    return (await this.spentToday(now)) >= this.dailyCapUsd;
+    return (await this.spentToday(now)) >= (await this.settings.get('limits')).dailyCapUsd;
+  }
+
+  /** Forget a user's running windows: their usage starts from zero (admin "reset usage"). */
+  async resetWindows(userId: bigint) {
+    await this.db.delete(usageWindows).where(eq(usageWindows.user, userId));
+  }
+
+  /** Total spend (repairs included) since `since`. */
+  async spentSince(since: Date): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sum(usageEvents.cost) })
+      .from(usageEvents)
+      .where(gte(usageEvents.createdAt, since));
+    return Number(row?.total ?? 0);
   }
 
   private async billedSince(userId: bigint, since: Date): Promise<number> {

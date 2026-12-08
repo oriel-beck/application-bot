@@ -2,7 +2,8 @@ import { Card, v2Message } from '@lib/components-v2.js';
 import { formatAccessRules, formatUsd } from '@lib/bdfd-ai/ai-access-format.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
-import { InteractionContextType, MessageFlags } from 'discord.js';
+import { InteractionContextType, MessageFlags, type User } from 'discord.js';
+import type { AccessUserStatus } from '../managers/ai-access.manager.js';
 
 const MAX_USD = 100;
 
@@ -25,8 +26,10 @@ const MAX_USD = 100;
       name: 'user',
       type: 'group',
       entries: [
+        { name: 'allow', chatInputRun: 'userAllow' },
         { name: 'block', chatInputRun: 'userBlock' },
-        { name: 'unblock', chatInputRun: 'userUnblock' }
+        { name: 'restrict', chatInputRun: 'userRestrict' },
+        { name: 'reset', chatInputRun: 'userReset' }
       ]
     },
     {
@@ -64,20 +67,42 @@ export class AiAccessCommand extends Subcommand {
     );
   }
 
+  public async userAllow(interaction: Subcommand.ChatInputCommandInteraction) {
+    return this.userStatus(interaction, 'allowed', (user) => `${user} may use the site, whatever their roles.`);
+  }
+
   public async userBlock(interaction: Subcommand.ChatInputCommandInteraction) {
+    return this.userStatus(interaction, 'blocked', (user) => `${user} can no longer use the site.`);
+  }
+
+  public async userRestrict(interaction: Subcommand.ChatInputCommandInteraction) {
+    return this.userStatus(
+      interaction,
+      'restricted',
+      (user) => `${user} can still read their chats and saved code, but can't ask questions.`
+    );
+  }
+
+  public async userReset(interaction: Subcommand.ChatInputCommandInteraction) {
+    const user = interaction.options.getUser('user', true);
+    return this.run(interaction, async () =>
+      (await this.container.aiAccess.setUserStatus(user.id, null, null, interaction.user.id))
+        ? `${user} is back to the role rules.`
+        : `${user} had no account status.`
+    );
+  }
+
+  private userStatus(
+    interaction: Subcommand.ChatInputCommandInteraction,
+    status: AccessUserStatus,
+    done: (user: User) => string
+  ) {
     const user = interaction.options.getUser('user', true);
     const reason = interaction.options.getString('reason');
     return this.run(interaction, async () => {
-      await this.container.aiAccess.blockUser(user.id, reason, interaction.user.id);
-      return `${user} can no longer use the site.`;
+      await this.container.aiAccess.setUserStatus(user.id, status, reason, interaction.user.id);
+      return done(user);
     });
-  }
-
-  public async userUnblock(interaction: Subcommand.ChatInputCommandInteraction) {
-    const user = interaction.options.getUser('user', true);
-    return this.run(interaction, async () =>
-      (await this.container.aiAccess.unblockUser(user.id)) ? `Unblocked ${user}.` : `${user} was not blocked.`
-    );
   }
 
   public async limitSet(interaction: Subcommand.ChatInputCommandInteraction) {
@@ -162,7 +187,14 @@ export class AiAccessCommand extends Subcommand {
         .addSubcommandGroup((group) =>
           group
             .setName('user')
-            .setDescription('Block or unblock a user on the website.')
+            .setDescription('Account rules (they win over role rules).')
+            .addSubcommand((sub) =>
+              sub
+                .setName('allow')
+                .setDescription('Whitelist: the user may use the site whatever their roles.')
+                .addUserOption((o) => o.setName('user').setDescription('The user (or ID)').setRequired(true))
+                .addStringOption((o) => o.setName('reason').setDescription('Why').setMaxLength(500))
+            )
             .addSubcommand((sub) =>
               sub
                 .setName('block')
@@ -172,8 +204,15 @@ export class AiAccessCommand extends Subcommand {
             )
             .addSubcommand((sub) =>
               sub
-                .setName('unblock')
-                .setDescription('Unblock a user.')
+                .setName('restrict')
+                .setDescription('Read-only: the user keeps their chats and saved code but cannot ask.')
+                .addUserOption((o) => o.setName('user').setDescription('The user (or ID)').setRequired(true))
+                .addStringOption((o) => o.setName('reason').setDescription('Why').setMaxLength(500))
+            )
+            .addSubcommand((sub) =>
+              sub
+                .setName('reset')
+                .setDescription('Remove the account status (limit override and premium stay).')
                 .addUserOption((o) => o.setName('user').setDescription('The user (or ID)').setRequired(true))
             )
         )

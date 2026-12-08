@@ -75,12 +75,10 @@ export class Alerter {
   }
 }
 
-/** Checks the OpenRouter key and balance every 15 minutes. */
-export function startOpenRouterMonitor(
-  alerter: Alerter,
-  apiKey: string,
-  thresholds: { usageRatio: number; lowBalanceUsd: number }
-): () => void {
+/** The OpenRouter key's usage/limit and the account balance (null where a call failed). */
+export async function fetchOpenRouterStatus(
+  apiKey: string
+): Promise<{ key: OpenRouterKeyInfo | null; credits: OpenRouterCredits | null }> {
   const get = async <T>(path: string): Promise<T | null> => {
     try {
       const res = await fetch(`https://openrouter.ai/api/v1/${path}`, {
@@ -93,8 +91,18 @@ export function startOpenRouterMonitor(
       return null;
     }
   };
+  const [key, credits] = await Promise.all([get<OpenRouterKeyInfo>('key'), get<OpenRouterCredits>('credits')]);
+  return { key, credits };
+}
+
+/** Checks the OpenRouter key and balance every 15 minutes. */
+export function startOpenRouterMonitor(
+  alerter: Alerter,
+  apiKey: string,
+  thresholds: { usageRatio: number; lowBalanceUsd: number }
+): () => void {
   const check = async () => {
-    const [key, credits] = await Promise.all([get<OpenRouterKeyInfo>('key'), get<OpenRouterCredits>('credits')]);
+    const { key, credits } = await fetchOpenRouterStatus(apiKey);
     for (const alert of openRouterAlerts(key, credits, thresholds)) await alerter.send(alert);
   };
   void check();

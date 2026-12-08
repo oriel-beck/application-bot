@@ -76,11 +76,26 @@ export const aiAccessRolesTable = pgTable('ai_access_roles', {
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
 });
 
-export const aiAccessBlockedUsersTable = pgTable('ai_access_blocked_users', {
+/**
+ * `allowed`: whitelisted, role rules don't apply. `blocked`: no access. `restricted`: can sign in
+ * and read their chats and saved code, but can't ask questions.
+ */
+export const aiAccessUserStatusEnum = pgEnum('ai_access_user_status', ['allowed', 'blocked', 'restricted']);
+
+/** Per-account website rules, edited with `/ai-access user` and the site's admin pages. */
+export const aiAccessUsersTable = pgTable('ai_access_users', {
   user: bigint('user', { mode: 'bigint' }).primaryKey(),
+  /** Null = the role rules decide. */
+  status: aiAccessUserStatusEnum('status'),
   reason: varchar('reason', { length: 500 }),
-  addedBy: bigint('added_by', { mode: 'bigint' }).notNull(),
-  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  /** Limit override (USD); replaces the role/default limits, even when lower. */
+  sessionUsd: doublePrecision('session_usd'),
+  weeklyUsd: doublePrecision('weekly_usd'),
+  /** Premium models and premium limits; until `premium_until` if set. */
+  premium: boolean('premium').notNull().default(false),
+  premiumUntil: timestamp('premium_until', { mode: 'date' }),
+  updatedBy: bigint('updated_by', { mode: 'bigint' }).notNull(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
 });
 
 /**

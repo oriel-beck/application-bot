@@ -1,7 +1,7 @@
 import { BaseManager } from '@lib/managers/base.manager.js';
 import { container } from '@sapphire/framework';
-import { asc, eq } from 'drizzle-orm';
-import { aiAccessBlockedUsersTable, aiAccessLimitsTable, aiAccessRolesTable } from '../../../schema.js';
+import { asc, eq, isNotNull, or } from 'drizzle-orm';
+import { aiAccessLimitsTable, aiAccessRolesTable, aiAccessUsersTable } from '../../../schema.js';
 
 /**
  * Redis key the web API puts in its access-cache keys. Bumping it after any rule change makes the
@@ -13,10 +13,22 @@ export const WEB_ACCESS_VERSION_KEY = 'bdfd-web:access-version';
 export const DEFAULT_LIMIT_ROLE = 0n;
 
 export type AccessRoleMode = 'allow' | 'block';
+export type AccessUserStatus = 'allowed' | 'blocked' | 'restricted';
+
+export interface AccessUserRule {
+  user: string;
+  status: AccessUserStatus | null;
+  reason: string | null;
+  sessionUsd: number | null;
+  weeklyUsd: number | null;
+  premium: boolean;
+  premiumUntil: Date | null;
+}
 
 export interface AccessRules {
   roles: { role: string; mode: AccessRoleMode }[];
-  blockedUsers: { user: string; reason: string | null }[];
+  /** Accounts with a status, a limit override or premium. */
+  users: AccessUserRule[];
   /** `role` null = the default limit. */
   limits: { role: string | null; sessionUsd: number; weeklyUsd: number }[];
 }
@@ -28,11 +40,11 @@ export default class AiAccessManager extends BaseManager {
   }
 
   public async create() {
-    throw new Error('Use setRole, blockUser or setLimit');
+    throw new Error('Use setRole, setUserStatus or setLimit');
   }
 
   public async delete() {
-    throw new Error('Use removeRole, unblockUser or removeLimit');
+    throw new Error('Use removeRole, setUserStatus(null) or removeLimit');
   }
 
   public async get() {
@@ -40,18 +52,36 @@ export default class AiAccessManager extends BaseManager {
   }
 
   public async update() {
-    throw new Error('Use setRole, blockUser or setLimit');
+    throw new Error('Use setRole, setUserStatus or setLimit');
   }
 
   public async getRules(): Promise<AccessRules> {
-    const [roles, blockedUsers, limits] = await Promise.all([
+    const [roles, users, limits] = await Promise.all([
       this.drizzle.select().from(aiAccessRolesTable).orderBy(asc(aiAccessRolesTable.createdAt)),
-      this.drizzle.select().from(aiAccessBlockedUsersTable).orderBy(asc(aiAccessBlockedUsersTable.createdAt)),
+      this.drizzle
+        .select()
+        .from(aiAccessUsersTable)
+        .where(
+          or(
+            isNotNull(aiAccessUsersTable.status),
+            isNotNull(aiAccessUsersTable.sessionUsd),
+            eq(aiAccessUsersTable.premium, true)
+          )
+        )
+        .orderBy(asc(aiAccessUsersTable.updatedAt)),
       this.drizzle.select().from(aiAccessLimitsTable).orderBy(asc(aiAccessLimitsTable.createdAt))
     ]);
     return {
       roles: roles.map((r) => ({ role: r.role.toString(), mode: r.mode })),
-      blockedUsers: blockedUsers.map((u) => ({ user: u.user.toString(), reason: u.reason })),
+      users: users.map((u) => ({
+        user: u.user.toString(),
+        status: u.status,
+        reason: u.reason,
+        sessionUsd: u.sessionUsd,
+        weeklyUsd: u.weeklyUsd,
+        premium: u.premium,
+        premiumUntil: u.premiumUntil
+      })),
       limits: limits.map((l) => ({
         role: l.role === DEFAULT_LIMIT_ROLE ? null : l.role.toString(),
         sessionUsd: l.sessionUsd,
@@ -82,24 +112,27 @@ export default class AiAccessManager extends BaseManager {
     return removed.length > 0;
   }
 
-  public async blockUser(userId: string, reason: string | null, by: string) {
+  /**
+   * Set an account's status (`null` = let the role rules decide). Its limit override and premium
+   * are kept. @returns the previous status.
+   */
+  public async setUserStatus(
+    userId: string,
+    status: AccessUserStatus | null,
+    reason: string | null,
+    by: string
+  ): Promise<AccessUserStatus | null> {
+    const [previous] = await this.drizzle
+      .select({ status: aiAccessUsersTable.status })
+      .from(aiAccessUsersTable)
+      .where(eq(aiAccessUsersTable.user, BigInt(userId)));
+    const set = { status, reason: status ? reason : null, updatedBy: BigInt(by), updatedAt: new Date() };
     await this.drizzle
-      .insert(aiAccessBlockedUsersTable)
-      .values({ user: BigInt(userId), reason, addedBy: BigInt(by) })
-      .onConflictDoUpdate({
-        target: aiAccessBlockedUsersTable.user,
-        set: { reason, addedBy: BigInt(by), createdAt: new Date() }
-      });
+      .insert(aiAccessUsersTable)
+      .values({ user: BigInt(userId), ...set })
+      .onConflictDoUpdate({ target: aiAccessUsersTable.user, set });
     await this.bumpVersion();
-  }
-
-  public async unblockUser(userId: string): Promise<boolean> {
-    const removed = await this.drizzle
-      .delete(aiAccessBlockedUsersTable)
-      .where(eq(aiAccessBlockedUsersTable.user, BigInt(userId)))
-      .returning();
-    await this.bumpVersion();
-    return removed.length > 0;
+    return previous?.status ?? null;
   }
 
   /** `roleId` null sets the default limit. */

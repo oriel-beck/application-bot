@@ -7,7 +7,8 @@ import { Alerter, startOpenRouterMonitor } from './alerts.js';
 import { loadConfig } from './config.js';
 import { connectDb } from './db/index.js';
 import { DiscordClient } from './discord.js';
-import { ModelCatalog } from './models.js';
+import { ModelCatalog, policyFromSettings } from './models.js';
+import { defaultSettings, SettingsService } from './settings.js';
 import { buildServer } from './server.js';
 import { AccessService, SessionService, UsageService } from './services.js';
 
@@ -35,14 +36,8 @@ const discord = new DiscordClient({
 });
 const fallbackLimits = { sessionUsd: config.DEFAULT_SESSION_USD, weeklyUsd: config.DEFAULT_WEEKLY_USD };
 const alerter = new Alerter(redis, config.NTFY_URL, config.NTFY_TOPIC);
-const catalog = new ModelCatalog({
-  minContext: config.MIN_CONTEXT,
-  maxPromptPerM: config.PREMIUM_MAX_PROMPT_PER_M,
-  maxCompletionPerM: config.PREMIUM_MAX_COMPLETION_PER_M,
-  premiumBlocklist: config.PREMIUM_BLOCKLIST,
-  recommended: config.RECOMMENDED_MODELS,
-  defaultModel: config.DEFAULT_MODEL
-});
+const settings = new SettingsService(db, defaultSettings(config));
+const catalog = new ModelCatalog(async () => policyFromSettings(await settings.get('models'), config.MIN_CONTEXT));
 
 const app = await buildServer({
   config,
@@ -50,9 +45,14 @@ const app = await buildServer({
   redis,
   rag,
   discord,
-  access: new AccessService(db, redis, discord, config.GUILD_ID, fallbackLimits),
+  access: new AccessService(db, redis, discord, settings, {
+    guildId: config.GUILD_ID,
+    ownerId: config.OWNER,
+    fallback: fallbackLimits
+  }),
   sessions: new SessionService(db),
-  usage: new UsageService(db, config.DAILY_CAP_USD),
+  usage: new UsageService(db, settings),
+  settings,
   catalog,
   alerter
 });

@@ -69,8 +69,9 @@ describe('catalog helpers', () => {
     policy
   );
 
-  it('lists recommended models in order, without premium or unknown ones', () => {
+  it('lists recommended models in order, premium ones only for premium users', () => {
     expect(recommendedModels(catalog, policy).map((m) => m.id)).toEqual(['google/flash']);
+    expect(recommendedModels(catalog, policy, true).map((m) => m.id)).toEqual(['google/flash', 'big/premium']);
   });
 
   it('searches every word in the id and name', () => {
@@ -78,12 +79,23 @@ describe('catalog helpers', () => {
     expect(searchModels(catalog, '', 2)).toHaveLength(2);
   });
 
-  it('caches the catalog and only allows non-premium models', async () => {
+  it('caches the catalog; premium models only for premium users', async () => {
     const fetchModels = vi.fn(async () => [model('google/flash', 0.25, 1.5), model('big/premium', 4, 20)]);
-    const cat = new ModelCatalog(policy, fetchModels);
+    const cat = new ModelCatalog(async () => policy, fetchModels);
     expect(await cat.usable('google/flash')).toMatchObject({ id: 'google/flash' });
     expect(await cat.usable('big/premium')).toBeNull();
+    expect(await cat.usable('big/premium', true)).toMatchObject({ id: 'big/premium' });
     expect(await cat.usable('nope/x')).toBeNull();
+    expect(fetchModels).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies a changed policy without refetching', async () => {
+    let current = policy;
+    const fetchModels = vi.fn(async () => [model('google/flash', 0.25, 1.5)]);
+    const cat = new ModelCatalog(async () => current, fetchModels);
+    expect((await cat.usable('google/flash'))?.premium).toBe(false);
+    current = { ...policy, maxPromptPerM: 0.1 };
+    expect(await cat.usable('google/flash')).toBeNull();
     expect(fetchModels).toHaveBeenCalledTimes(1);
   });
 });

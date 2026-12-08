@@ -1,47 +1,9 @@
 {
-  "id": "5b46065f-c05d-4077-957b-938a39e8c230",
+  "id": "b716b93e-59f1-48ef-96cc-8b7e3314fff6",
   "prevId": "0b3000a4-ebcf-4733-bf7c-66a1d101d868",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.ai_access_blocked_users": {
-      "name": "ai_access_blocked_users",
-      "schema": "",
-      "columns": {
-        "user": {
-          "name": "user",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "added_by": {
-          "name": "added_by",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.ai_access_limits": {
       "name": "ai_access_limits",
       "schema": "",
@@ -111,6 +73,76 @@
         },
         "created_at": {
           "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ai_access_users": {
+      "name": "ai_access_users",
+      "schema": "",
+      "columns": {
+        "user": {
+          "name": "user",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "ai_access_user_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_usd": {
+          "name": "session_usd",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weekly_usd": {
+          "name": "weekly_usd",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "premium": {
+          "name": "premium",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "premium_until": {
+          "name": "premium_until",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
@@ -606,6 +638,15 @@
       "values": [
         "allow",
         "block"
+      ]
+    },
+    "public.ai_access_user_status": {
+      "name": "ai_access_user_status",
+      "schema": "public",
+      "values": [
+        "allowed",
+        "blocked",
+        "restricted"
       ]
     },
     "public.ai_exchange_kind": {
