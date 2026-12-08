@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective date:** August 11, 2026  
-**Last updated:** November 5, 2026  
+**Last updated:** December 8, 2026  
 **Application:** Application Bot (private Discord bot for the Bot Designer for Discord community)  
 **Operator:** Oriel Beck ([GitHub](https://github.com/oriel-beck/application-bot))  
 **Contact:** Discord user ID `311808747141857292`, or contact BDFD server staff who can reach the bot operator
@@ -56,6 +56,7 @@ When AI features are enabled by an owner:
 - Natural-language questions you send via `/ai`, by **mentioning the Bot**, or by **replying to the Bot** in supported support threads and tickets
 - Temporary conversation turns (user and assistant messages) for mention and reply context in a channel
 - Usage / rate-limit counters and related Redis keys
+- Answered questions from mentions and replies in support posts, international support posts and tickets (question, answer, post title, who asked), logged so they appear in your chats on the [BDFD AI website](https://bdfd-ai.com). The site has its own [privacy policy](https://bdfd-ai.com/privacy)
 
 AI conversation history for a channel may be cleared when the ticket/thread is closed or cleaned up, when an owner deletes it, or after a period of inactivity (currently designed around 7 days of no AI activity for the AI state sweep). **Ticket transcripts are retained separately** under staff transcript controls.
 
@@ -128,6 +129,7 @@ Message content the Bot receives is stored only for the features described above
 | Applications / blacklist / settings | Kept while needed for staff operations; removable by authorized staff/owner commands or operator action |
 | Ticket transcripts                  | Kept until deleted via transcript tools, ticket-close flows that remove them, or operator action        |
 | AI conversation turns               | Cleared on channel cleanup, owner delete, or inactivity sweep; not used as permanent chat archives      |
+| AI answers logged for the website   | Copied into your website chats when you open the site; deleted after 30 days if never copied             |
 | Redis keys                          | Expire according to TTL / feature logic                                                                 |
 | AI vector index (wiki/guides)       | Rebuilt/replaced weekly, and when the operator re-runs documentation ingest                                                |
 

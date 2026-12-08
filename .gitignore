@@ -9,8 +9,11 @@ json/rand-questions.json
 
 # Configs
 .env
+.env.api
 config.json
 
 # Yarn files
 .yarn/install-state.gz
 .yarn/build-state.yml
+# Model eval inputs/reports (real user questions: never commit)
+eval/

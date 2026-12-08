@@ -16,7 +16,9 @@ networks:
 services:
   validate:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     env_file:
       - .env
     environment:
@@ -33,7 +35,9 @@ services:
 
   appbot:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     restart: unless-stopped
     env_file:
       - .env
@@ -55,6 +59,48 @@ services:
     networks:
       - appbot
 
+  # The BDFD AI website's API. Not started by `up` until configured:
+  #   docker compose --profile web up -d api web
+  api:
+    profiles: ['web']
+    image: ${APPBOT_API_IMAGE:-ghcr.io/oriel-beck/application-bot-api:latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.api
+    environment:
+      CHROMA_URL: http://chroma:8000
+      REDIS_HOST: redis
+    volumes:
+      - ./json:/app/json
+    ports:
+      - 127.0.0.1:3001:3001
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      chroma:
+        condition: service_started
+    networks:
+      - appbot
+
+  # The BDFD AI website's frontend (Next.js). The edge Caddy sends /api/* to `api` and the rest here.
+  web:
+    profiles: ['web']
+    image: ${APPBOT_WEB_IMAGE:-ghcr.io/oriel-beck/application-bot-web:latest}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000
+    networks:
+      - appbot
+
   chroma:
     image: chromadb/chroma:1.5.9
     restart: unless-stopped
@@ -73,7 +119,9 @@ services:
   ingestor:
     profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     command: ['node', 'src/scripts/ingest-wiki.js']
     env_file:
       - .env

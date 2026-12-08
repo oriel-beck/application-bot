@@ -16,11 +16,17 @@ networks:
   infra:
     external: true
     name: infra
+  # The edge Caddy's network (oriel-beck/assistant, deploy/edge): it serves the API's domain.
+  edge:
+    external: true
+    name: edge
 
 services:
   validate:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     env_file:
       - .env
     environment:
@@ -36,7 +42,9 @@ services:
 
   appbot:
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     restart: unless-stopped
     env_file:
       - .env
@@ -54,6 +62,42 @@ services:
     networks:
       - appbot
       - infra
+
+  # The BDFD AI website's API, served by the edge Caddy. Not started by `up` until configured:
+  #   docker compose -f docker-compose.infra.yml --profile web up -d api web
+  api:
+    profiles: ['web']
+    image: ${APPBOT_API_IMAGE:-ghcr.io/oriel-beck/application-bot-api:latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.api
+    environment:
+      CHROMA_URL: http://chroma:8000
+      REDIS_HOST: redis
+    volumes:
+      - ./json:/app/json
+    depends_on:
+      chroma:
+        condition: service_started
+    networks:
+      - appbot
+      - infra
+      - edge
+
+  # The BDFD AI website's frontend (Next.js). The edge Caddy sends /api/* to `api` and the rest here.
+  web:
+    profiles: ['web']
+    image: ${APPBOT_WEB_IMAGE:-ghcr.io/oriel-beck/application-bot-web:latest}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    networks:
+      - edge
 
   chroma:
     image: chromadb/chroma:1.5.9
@@ -73,7 +117,9 @@ services:
   ingestor:
     profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
-    build: .
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
     command: ['node', 'src/scripts/ingest-wiki.js']
     env_file:
       - .env

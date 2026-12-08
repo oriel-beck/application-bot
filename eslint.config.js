@@ -4,7 +4,7 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist/**', 'node_modules/**', 'drizzle/**', '.yarn/**']),
+  globalIgnores(['**/dist/**', '**/node_modules/**', '**/drizzle/**', '.yarn/**', '**/.next/**', '**/next-env.d.ts']),
   {
     files: ['**/*.{js,cjs,mjs,ts,cts,mts}'],
     extends: [eslint.configs.recommended, tseslint.configs.recommended],

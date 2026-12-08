@@ -1,8 +1,9 @@
-node_modules
-dist
+**/node_modules
+**/dist
 .git
 .github
-.yarn
+.yarn/cache
+.yarn/install-state.gz
 .cursor
 docs
 .env

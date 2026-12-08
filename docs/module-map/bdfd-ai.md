@@ -11,6 +11,16 @@ RAG-powered AI assistant for support forum threads, international support thread
 
 Both paths share `processAiRequest` in `src/lib/bdfd-ai/process-request.ts`.
 
+## Website sync and access (`apps/api`)
+
+- **Exchange log:** every answered mention/reply question (not `/ai` or `/search ai`) is also written to `ai_exchange_log` (guild, channel, kind, thread/channel name, post owner, asker + display name, question, answer, wiki `sources`). The website imports these into the owner's and the asker's chats (`imported_at` is set then). The channel cleanup and sweep don't touch this table; rows **never imported** are deleted after 30 days (pruned on each insert, `AiConversationManager.logExchange`).
+- **`/ai-access`** (owner only, `OwnerOnly`): who may use the **website**. It never affects the bot's own AI, and the staff-application `/blacklist` doesn't affect the website.
+  - `role allow|block|remove <role>`: once any role is allowed, only members with an allowed role may use the site; blocked roles always lose access.
+  - `user allow|block|restrict <user> [reason]` / `user reset <user>`: account rules win over role rules. `allow` = whitelisted (role rules don't apply), `block` = no access, `restrict` = read-only (they keep their chats and saved code but can't ask). `reset` clears the status; a limit override and premium (set on the site's admin pages) stay.
+  - `limit set session:<USD> weekly:<USD> [role]` / `limit remove [role]`: no role = the default limit. A member gets the most generous of the default and their roles' limits (per window). With no default set, the site's built-in limits apply.
+  - `show`: the rules as a V2 card (`src/lib/bdfd-ai/ai-access-format.ts`).
+  - Tables `ai_access_roles`, `ai_access_users` (status, reason, limit override, premium + `premium_until`), `ai_access_limits` (`role` 0 = default). The website's admin pages edit the same tables. Every change bumps the Redis key `bdfd-web:access-version`, so the API re-checks users at once instead of after its 5-minute cache.
+
 ## Wiki search
 
 **`/search wiki query: [type:]`** — finds a wiki **guide** or **function** reference by title or section heading; `type` (Guides / Functions) narrows it, unset searches both. Fuzzy: partial names (`textspl`), typos (`textSplti`, `varaibles`), `$` optional, camelCase typed as words (`text split`). The option autocompletes (top 25, labelled Guide/Function; picking one encodes `page:<file>[#<section index>]` as the value). The reply is public: the best match's section text, an **On this page** list of section links, and **Other results**. Functions the official API lists but the wiki has no page for (e.g. `$addActionRow`) are searchable too: they show their API definition, marked "no wiki page yet", **with no link**. A URL is never guessed from a function name.
@@ -23,7 +33,7 @@ The page index (`WikiPageIndex`, `wiki-page-index.ts`) is built in memory at sta
 
 ## BDScript simulator (no AI)
 
-**`/simulate`** (optional single-line `code` and `message` options, otherwise a modal with code + "message after the trigger") and the **Simulate BDScript** message context menu (opens the modal pre-filled) run the code through a real interpreter (`src/lib/bdscript-sim/`) and reply ephemerally with what the command would send: the text, real embeds, and disabled buttons/select menus, followed by a report embed. No OpenAI call, so it ignores `ai_enabled` and works without `OPENAI_API_KEY` (only the function index is needed). Mentions never ping (`allowedMentions: { parse: [] }`).
+**`/simulate`** (optional single-line `code` and `message` options, otherwise a modal with code + "message after the trigger") and the **Simulate BDScript** message context menu (opens the modal pre-filled) run the code through a real interpreter (`packages/bdfd-core/src/sim/`) and reply ephemerally with what the command would send: the text, real embeds, and disabled buttons/select menus, followed by a report embed. No OpenAI call, so it ignores `ai_enabled` and works without `OPENAI_API_KEY` (only the function index is needed). Mentions never ping (`allowedMentions: { parse: [] }`).
 
 - **Context:** the invoking user is the author, in the current channel/server. Users mentioned in the message, or whose IDs appear in the code, are fetched (up to 10) so `$username[ID]` & co. resolve.
 - **Semantics from the wiki:** `$if/$elseif/$else/$endif`, `$try/$catch/$endtry` + `$error[]`, `$stop`, `$onlyIf`, `$argsCheck` (`>3` = 3 or more), `$suppressErrors`, `$c`, text/split/math functions (decimals off unless `$enableDecimals[yes]`; `$random[min;max]` excludes max), temp and persistent variables, embeds by index, buttons/menus. Blank lines are dropped from the response, as BDFD does (so lines holding only `$var[...]`, `$if[...]` etc. leave no gap). BDFD escapes (`\;`, `\]`, `%{-SEMICOL-}%`, `%{DOL}%`, `%ESCAPED%`) are resolved.
@@ -49,58 +59,84 @@ Mention and reply-to-bot only. Turns are stored in PostgreSQL (`ai_conversation_
 
 ## Pieces
 
-| Path                                       | Role                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `commands/ai.ts`                           | User-facing `/ai` command (channel/author/role gated, public reply, ignores toggle)              |
-| `commands/ai-toggle.ts`                    | Owner `/ai-toggle` — enable/disable guild AI                                                     |
-| `commands/ai-limit.ts`                     | Staff `/ai-limit` — limits, usage, clear conversation                                            |
-| `commands/ai-sweep.ts`                     | Owner `/ai-sweep` — clear AI state for channels inactive 7+ days (transcripts kept)              |
-| `commands/reingest.ts`                     | Owner `/reingest` — re-ingest everything into Chroma and refresh the in-memory caches            |
-| `commands/ai-conversations.ts`             | Staff `/ai-conversations` — Components V2 browser (each row: usage/limit + Reset usage / Delete) |
-| `commands/check-code.ts`                   | `/check-code` + **Check BDScript** context menu — parser-only lint of user code                  |
-| `commands/simulate.ts`                     | `/simulate` + **Simulate BDScript** context menu — run BDScript and show its output              |
-| `interaction-handlers/simulate-modal.ts`   | `/simulate` modal submit (`sim:mdl:code`)                                                        |
-| `commands/search.ts`                       | `/search wiki` (fuzzy page search + autocomplete) and `/search ai` (AI answer about the wiki)    |
-| `interaction-handlers/check-code-modal.ts` | `/check-code` modal submit (`chk:mdl:code`)                                                      |
-| `interaction-handlers/list/*.ts`           | List pagination + reset/delete (`ai:list:*`)                                                     |
-| `listeners/message-create.ts`              | Mention or reply-to-bot flow                                                                     |
-| `listeners/ticket-intro.ts`                | One-time ticket intro (only when AI enabled)                                                     |
-| `listeners/thread-update.ts`               | Cleanup when support/intl thread is archived or locked                                           |
-| `listeners/thread-delete.ts`               | Cleanup when support/intl thread is deleted                                                      |
-| `listeners/ready-sweep.ts`                 | Daily sweep of channels inactive for 7 days                                                      |
-| `listeners/weekly-reingest.ts`             | Weekly re-ingest (hourly check against the last run time in Redis; 12 h back-off on failure)     |
-| `managers/ai-rate.manager.ts`              | Per-channel usage limit, thinking lock                                                           |
-| `managers/ai-conversation.manager.ts`      | Persisted turn history (`container.aiConversation`); **`listChannels()`** for the browser        |
-| `preconditions/BdfdAiEnabled.ts`           | Unused by `/ai`; reserved for future gated commands                                              |
+| Path                                       | Role                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `commands/ai.ts`                           | User-facing `/ai` command (channel/author/role gated, public reply, ignores toggle)                                      |
+| `commands/ai-access.ts`                    | Owner `/ai-access` — website access rules and limits (not the bot's AI)                                                  |
+| `commands/ai-toggle.ts`                    | Owner `/ai-toggle` — enable/disable guild AI                                                                             |
+| `commands/ai-limit.ts`                     | Staff `/ai-limit` — limits, usage, clear conversation                                                                    |
+| `commands/ai-sweep.ts`                     | Owner `/ai-sweep` — clear AI state for channels inactive 7+ days (transcripts kept)                                      |
+| `commands/reingest.ts`                     | Owner `/reingest` — re-ingest everything into Chroma and refresh the in-memory caches                                    |
+| `commands/ai-conversations.ts`             | Staff `/ai-conversations` — Components V2 browser (each row: usage/limit + Reset usage / Delete)                         |
+| `commands/check-code.ts`                   | `/check-code` + **Check BDScript** context menu — parser-only lint of user code                                          |
+| `commands/simulate.ts`                     | `/simulate` + **Simulate BDScript** context menu — run BDScript and show its output                                      |
+| `interaction-handlers/simulate-modal.ts`   | `/simulate` modal submit (`sim:mdl:code`)                                                                                |
+| `commands/search.ts`                       | `/search wiki` (fuzzy page search + autocomplete) and `/search ai` (AI answer about the wiki)                            |
+| `interaction-handlers/check-code-modal.ts` | `/check-code` modal submit (`chk:mdl:code`)                                                                              |
+| `interaction-handlers/list/*.ts`           | List pagination + reset/delete (`ai:list:*`)                                                                             |
+| `listeners/message-create.ts`              | Mention or reply-to-bot flow                                                                                             |
+| `listeners/ticket-intro.ts`                | One-time ticket intro (only when AI enabled)                                                                             |
+| `listeners/thread-update.ts`               | Cleanup when support/intl thread is archived or locked                                                                   |
+| `listeners/thread-delete.ts`               | Cleanup when support/intl thread is deleted                                                                              |
+| `listeners/ready-sweep.ts`                 | Daily sweep of channels inactive for 7 days                                                                              |
+| `listeners/weekly-reingest.ts`             | Weekly re-ingest (hourly check against the last run time in Redis; 12 h back-off on failure)                             |
+| `managers/ai-rate.manager.ts`              | Per-channel usage limit, thinking lock                                                                                   |
+| `managers/ai-conversation.manager.ts`      | Persisted turn history (`container.aiConversation`); **`listChannels()`** for the browser; `logExchange` for the website |
+| `managers/ai-access.manager.ts`            | Website access rules (`container.aiAccess`)                                                                              |
+| `preconditions/BdfdAiEnabled.ts`           | Unused by `/ai`; reserved for future gated commands                                                                      |
 
 Custom IDs: `AiConversationCustomIDs`, `CheckCodeCustomIDs`, `SimulateCustomIDs` (rendered simulated components use `sim:out:*`, always disabled) in `src/lib/constants/custom-ids.ts`.
-Simulate utils: `src/lib/command-utils/bdfd-ai/simulate.utils.ts` (modal, context building, `SimResult` → embeds/components within Discord limits, fallback if Discord rejects the payload). Interpreter: `src/lib/bdscript-sim/` (`interpreter.ts` blocks/evaluation, `functions.ts` handler table, `arguments.ts` schema checks, `conditions.ts`, `calculate.ts` — a parser, never `eval`).  
+Simulate utils: `src/lib/command-utils/bdfd-ai/simulate.utils.ts` (modal, context building, `SimResult` → embeds/components within Discord limits, fallback if Discord rejects the payload). Interpreter: `packages/bdfd-core/src/sim/` (`interpreter.ts` blocks/evaluation, `functions.ts` handler table, `arguments.ts` schema checks, `conditions.ts`, `calculate.ts` — a parser, never `eval`).  
 Check-code utils: `src/lib/command-utils/bdfd-ai/check-code.utils.ts` (modal, code-fence extraction, result card).
 Search utils: `src/lib/command-utils/bdfd-ai/search.utils.ts` (autocomplete choices/pick round-trip, result card; excerpt and lists sized to fit the V2 4000-character limit).
 List UI utils: `src/lib/command-utils/bdfd-ai/list/ai-conversation-list.utils.ts` (`PAGE_SIZE = 8`, First/Prev/page/Next/Last; per-row Reset usage / Delete).
 
-## Shared lib (`src/lib/bdfd-ai/`)
+## Shared lib
 
-| File                         | Role                                                                                                                                                                                                                                |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code-check.ts`              | AI answer code checks: `check_bdscript_code` tool output (`formatCodeCheckResults`), fenced-block extraction/escaping and the final-answer backstop (`findAnswerProblems`)                                                          |
-| `ai-command-access.ts`       | Shared channel/role gate for `/ai` and `/search ai`                                                                                                                                                                                 |
-| `wiki-page-index.ts`         | `/search wiki` fuzzy title/heading index over wiki chunks (exact > prefix > substring > typo, camelCase-aware); `locate(document)` maps a RAG chunk back to its page; display helpers (link resolution, mdBook anchors, truncation) |
-| `process-request.ts`         | Gates, thinking UI, RAG call, save turns                                                                                                                                                                                            |
-| `response-utils.ts`          | V2 cards (footer disclaimer on successful replies); answers over ~3800 chars are attached as `bdfd-ai-response.txt` (shown via a file component)                                                                                    |
-| `rag.service.ts`             | Chroma + OpenAI (`container.rag`); parallel wiki + API retrieval (functions vs callbacks split), post-validation, auto-repair                                                                                                       |
-| `api-function-search.ts`     | Chroma query filtered to `source: bdfd-api`; returns hits with `kind` (`function` / `callback`)                                                                                                                                     |
-| `bdscript-validation.ts`     | BDScript parser (`parseBdscript`: unescaped `]` closes the innermost call, `\;` / `\]` are literal); name, arity and early-`]` checks; `lintBdscript` for `/check-code`; placeholder `]` escaping; edit-distance name suggestions   |
-| `bdscript-function-index.ts` | Name index with `kind: function \| callback`; `ensureFunctionIndex()` API fallback when JSON is empty or has no `variants` (cached back to the JSON)                                                                                |
-| `bdfd-basics.ts`             | Always-on BDFD primer (callbacks = trigger only, not reply code)                                                                                                                                                                    |
-| `bdfd-api.ts`                | Public API `function_list` / `callback_list` → Chroma chunks + index registration                                                                                                                                                   |
-| `discord-ingest.ts`          | Optional Discord channel history ingest (guides/FAQ channels)                                                                                                                                                                       |
-| `channel-utils.ts`           | Channel kind + author resolution. Ticket author is the user mentioned in the opener embed, then the first non-bot mention on that message.                                                                                          |
-| `cleanup-channel.ts`         | `cleanupClosedSupportChannel` + inactive sweep                                                                                                                                                                                      |
+Files marked **core** are in `packages/bdfd-core/src/ai/` (imported as `@application-bot/bdfd-core/ai/<file>.js`, no Discord/Sapphire/`container`); the rest are bot-side, in `src/lib/bdfd-ai/`. The core also holds `ingest-runner`, `wiki-*`, `chroma-client`, `external-content`, `rag-tools` and `types`.
+
+| File                                | Role                                                                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code-check.ts` (core)              | AI answer code checks: `check_bdscript_code` tool output (`formatCodeCheckResults`), fenced-block extraction/escaping and the final-answer backstop (`findAnswerProblems`)                                                          |
+| `ai-command-access.ts`              | Shared channel/role gate for `/ai` and `/search ai`                                                                                                                                                                                 |
+| `wiki-page-index.ts` (core)         | `/search wiki` fuzzy title/heading index over wiki chunks (exact > prefix > substring > typo, camelCase-aware); `locate(document)` maps a RAG chunk back to its page; display helpers (link resolution, mdBook anchors, truncation) |
+| `process-request.ts`                | Gates, thinking UI, RAG call, save turns                                                                                                                                                                                            |
+| `response-utils.ts`                 | V2 cards (footer disclaimer on successful replies); answers over ~3800 chars are attached as `bdfd-ai-response.txt` (shown via a file component)                                                                                    |
+| `rag.service.ts` (core)             | Chroma + OpenAI (the bot registers it as `container.rag` in `bdfd-ai-register.ts`); parallel wiki + API retrieval (functions vs callbacks split), post-validation, auto-repair                                                      |
+| `api-function-search.ts` (core)     | Chroma query filtered to `source: bdfd-api`; returns hits with `kind` (`function` / `callback`)                                                                                                                                     |
+| `bdscript-validation.ts` (core)     | BDScript parser (`parseBdscript`: unescaped `]` closes the innermost call, `\;` / `\]` are literal); name, arity and early-`]` checks; `lintBdscript` for `/check-code`; placeholder `]` escaping; edit-distance name suggestions   |
+| `bdscript-function-index.ts` (core) | Name index with `kind: function \| callback`; `ensureFunctionIndex()` API fallback when JSON is empty or has no `variants` (cached back to the JSON)                                                                                |
+| `bdfd-basics.ts` (core)             | Always-on BDFD primer (callbacks = trigger only, not reply code)                                                                                                                                                                    |
+| `bdfd-api.ts` (core)                | Public API `function_list` / `callback_list` → Chroma chunks + index registration                                                                                                                                                   |
+| `discord-ingest.ts` (core)          | Optional Discord channel history ingest (guides/FAQ channels)                                                                                                                                                                       |
+| `channel-utils.ts`                  | Channel kind + author resolution. Ticket author is the user mentioned in the opener embed, then the first non-bot mention on that message.                                                                                          |
+| `cleanup-channel.ts`                | `cleanupClosedSupportChannel` + inactive sweep                                                                                                                                                                                      |
 
 ## Settings
 
 `settings.ai_enabled` (boolean, default `false`) — toggled via `/ai-toggle`.
+
+## Core API for the web chat (`packages/bdfd-core`)
+
+The web chat (`apps/api`) uses the same `RagService` as the bot, configured differently:
+
+- **`new RagService({ client, model, maxTokens, dataDir })`** — `client` is any OpenAI-compatible client used for chat **and** embeddings. The web API passes an OpenRouter client (`baseURL: https://openrouter.ai/api/v1`): OpenRouter serves `text-embedding-3-small` too, so one key covers both. Without options the bot's behaviour is unchanged: `OPENAI_API_KEY`, `gpt-4o-mini`, 1024 tokens.
+- **Mode `chat`** — web prompt: GitHub-flavored markdown, mentions that code blocks can be checked/run/saved, no Discord wording; the assistant rules are shared with mode `assistant`. The bot's `assistant` and `wiki` prompts are byte-for-byte unchanged.
+- **Per-answer options** on `query()`: `model`, `maxTokens`, `signal` (abort), and `onEvent` to stream. Events: `status` (`searching` / `checking` / `repairing`), `text` deltas, and `reset` (drop the text so far: it was a preamble to tool calls, or an answer sent back for repair). Without `onEvent` nothing is streamed (the bot's path).
+- **Usage:** every answer returns `usage` (`calls`, prompt/completion tokens, `cost` in USD from OpenRouter's `usage.cost`, and `repairCost`, the part spent on repairs). A failed `query()` attaches the same object to the error: read it with `usageOf(err)`.
+- **`sourceLinks`** — the related wiki pages as `{ title, url }` (the bot still uses the formatted `sources`).
+- **Running out of tool rounds:** after the last round the model is told it has no tool calls left (`LAST_TOOL_ROUND_NOTE`). The forced final call declares no tools and gets the history with tool calls and results rewritten as plain text (`flattenToolHistory`): given structured tool calls, Qwen, Gemini and DeepSeek (via OpenRouter) call another tool instead of answering, even with `tool_choice: 'none'` or no tools declared.
+- **Empty answers:** if a round returns neither text nor tool calls, the loop asks for the final answer; if that is empty too it throws `EmptyAnswerError` (the bot shows its "unavailable" card and records the failure, instead of posting a placeholder). With `finalReasoningTokens` (OpenRouter only), the final call caps the model's reasoning at that many tokens (`reasoning.max_tokens`) and raises its `max_tokens` by the same amount, so thinking can't use up the answer's budget.
+- **Reasoning models:** when streaming, `reasoning_details` are rebuilt from the deltas (`ReasoningDetails`) and sent back with tool-call turns. Without them Anthropic models (via OpenRouter) can end a turn with no text.
+
+**Model eval** (`packages/bdfd-core/src/scripts/eval-models.ts`): runs questions through the full answer loop for several OpenRouter models and writes `report.md` (pass rate = code passed validation, repairs, cost, time, and every answer to review) and `results.json`. Run after `yarn build`, with `OPENROUTER_API_KEY` and `CHROMA_URL`:
+
+```sh
+node packages/bdfd-core/dist/scripts/eval-models.js --questions eval/questions.json \
+  --models openai/gpt-4o-mini,anthropic/claude-haiku-5.5 --out eval/report
+```
+
+`eval/` is gitignored: the questions come from `ai_failed_requests` (real users' messages) and must not be committed.
 
 ## Ingestion / env
 

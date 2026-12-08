@@ -2,6 +2,18 @@
 
 Hopefully v5 will be stateless...
 
+## Repository layout
+
+Yarn workspaces monorepo:
+
+- `apps/bot/` — the Discord bot (`src/`, `drizzle/`, `Dockerfile`).
+- `apps/api/` — the BDFD AI website's API (`apps/api/README.md`); image `ghcr.io/oriel-beck/application-bot-api`.
+- `apps/web/` — the BDFD AI website's frontend, https://bdfd-ai.com (Next.js, `apps/web/README.md`); image `ghcr.io/oriel-beck/application-bot-web`.
+- `packages/bdfd-core/` — the BDFD AI core (RAG answer loop, BDScript validator and simulator, wiki/function indexes, ingest), shared by the bot and the API.
+- Repo root — compose files, `json/`, `config.json`, `.env`, shared tooling config.
+
+From the root: `yarn install`, `yarn build`, `yarn typecheck`, `yarn test`, `yarn lint`.
+
 ## Requirements
 
 - Docker

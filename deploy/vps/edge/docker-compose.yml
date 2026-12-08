@@ -1,0 +1,34 @@
+# Edge reverse proxy: owns ports 80/443, gets Let's Encrypt certificates, and proxies containers
+# on the `edge` network by name (sites in ./Caddyfile).
+#
+#   docker network create edge   # once
+#   docker compose -f deploy/vps/edge/docker-compose.yml up -d
+#   docker compose -f deploy/vps/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+#
+# Project and volume names are kept from the Nabu deploy this came from (certificates live in
+# caddy_data).
+
+name: ai-bot-edge
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true
+    name: edge
+
+volumes:
+  caddy_data:
+  caddy_config:

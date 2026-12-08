@@ -21,7 +21,7 @@
       </nav>
       <div class="meta">
         <div><strong>Effective date:</strong> August 11, 2026</div>
-        <div><strong>Last updated:</strong> October 25, 2026</div>
+        <div><strong>Last updated:</strong> December 8, 2026</div>
         <div>
           <strong>Application:</strong> Application Bot (private Discord bot for the Bot Designer for Discord community)
         </div>
@@ -109,6 +109,7 @@
         </li>
         <li>Temporary conversation turns (user and assistant messages) for mention and reply context in a channel</li>
         <li>Usage / rate-limit counters and related Redis keys</li>
+        <li>Answered questions from mentions and replies in support posts, international support posts and tickets (question, answer, post title, who asked), logged so they appear in your chats on the <a href="https://bdfd-ai.com">BDFD AI website</a>. The site has its own <a href="https://bdfd-ai.com/privacy">privacy policy</a></li>
       </ul>
       <p>
         AI conversation history for a channel may be cleared when the ticket/thread is closed or cleaned up, when an
@@ -238,6 +239,10 @@
           <tr>
             <td>AI conversation turns</td>
             <td>Cleared on channel cleanup, owner delete, or inactivity sweep; not used as permanent chat archives</td>
+          </tr>
+          <tr>
+            <td>AI answers logged for the website</td>
+            <td>Copied into your website chats when you open the site; deleted after 30 days if never copied</td>
           </tr>
           <tr>
             <td>Redis keys</td>

@@ -1,0 +1,33 @@
+# Shared Redis (application-bot, the BDFD AI website API). Start before the apps.
+#
+#   docker compose -f deploy/vps/redis/docker-compose.yml up -d --wait
+#
+# Project and volume names are kept from the Nabu deploy this came from (see ../README.md).
+
+name: ai-bot-redis
+
+networks:
+  infra:
+    external: true
+    name: infra
+
+services:
+  redis:
+    image: redis:8.12.0-alpine
+    container_name: ai-bot-redis
+    command: redis-server --appendonly yes --notify-keyspace-events Ex
+    volumes:
+      - redis_data:/data
+    networks:
+      infra:
+        aliases:
+          - redis
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  redis_data:

@@ -1,0 +1,20 @@
+{
+  "name": "@application-bot/bdfd-core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BDFD AI core shared by the bot and the web API: RAG answer loop, BDScript validator and simulator, wiki/function indexes and ingest",
+  "type": "module",
+  "exports": {
+    "./*.js": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "swc src --config-file .swcrc -d dist --strip-leading-paths"
+  },
+  "dependencies": {
+    "chromadb": "^3.5.0",
+    "openai": "^7.47.0"
+  }
+}

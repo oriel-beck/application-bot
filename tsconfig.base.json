@@ -1,0 +1,10 @@
+{
+  "extends": "@sapphire/ts-config",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "nodenext",
+    "noUnusedParameters": false,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM"]
+  }
+}

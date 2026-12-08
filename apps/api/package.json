@@ -1,0 +1,26 @@
+{
+  "name": "@application-bot/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTP API of the BDFD AI website: Discord login, chats with streamed answers, saved code, usage limits",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "swc src --config-file .swcrc -d dist --strip-leading-paths",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@application-bot/bdfd-core": "workspace:^",
+    "@fastify/cookie": "^11.1.5",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "ioredis": "^6.0.0",
+    "openai": "^7.47.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@application-bot/bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord staff application bot",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "build": "swc src --config-file .swcrc -d dist",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@application-bot/bdfd-core": "workspace:^",
+    "@sapphire/decorators": "^6.2.0",
+    "@sapphire/framework": "^5.5.1",
+    "@sapphire/plugin-subcommands": "^7.0.1",
+    "@sapphire/utilities": "^3.18.3",
+    "@types/pg": "^8.23.1",
+    "discord.js": "^14.28.0",
+    "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.0.0",
+    "openai": "^7.47.0",
+    "pg": "^8.23.1",
+    "postgres": "^4.0.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
+  }
+}
