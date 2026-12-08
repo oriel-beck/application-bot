@@ -39,8 +39,11 @@ const EXAMPLES = [
 ];
 
 interface Streaming {
+  /** What's on screen: the answer as it's written, or the last draft while it's being checked. */
   text: string;
   status: keyof typeof STATUS_TEXT | null;
+  /** The text is an earlier draft the model is checking or rewriting (shown faded). */
+  draft: boolean;
 }
 
 /** A local-only note shown after the answer when something went wrong before it was saved. */
@@ -196,13 +199,19 @@ export function ChatView() {
       createdAt: new Date().toISOString()
     };
     setMessages((m) => [...m, pending]);
-    setStreaming({ text: '', status: null });
+    setStreaming({ text: '', status: null, draft: false });
 
     let finished = false;
     // The text streamed so far, outside React state so event handlers can read it.
+    // The model may write an answer, then check its code and rewrite it (`reset`). Instead of
+    // wiping the text each time, keep the last draft on screen (faded) until the new attempt is
+    // longer than it, so the answer never disappears and reappears.
     let text = '';
+    let draft = '';
+    let showingDraft = false;
     let status: Streaming['status'] = null;
-    const show = () => setStreaming({ text, status });
+    const visible = () => (showingDraft ? draft : text);
+    const show = () => setStreaming({ text: visible(), status, draft: showingDraft });
     try {
       const body = { content, model, ...(refs.length ? { refs: refs.map((r) => r.id) } : {}) };
       await postStream(`/api/chats/${chatId}/messages`, body, ({ event, data }) => {
@@ -215,8 +224,13 @@ export function ChatView() {
         } else if (event === 'text') {
           text += data.delta as string;
           status = null;
+          if (showingDraft && text.length >= draft.length) showingDraft = false;
           show();
         } else if (event === 'reset') {
+          if (visible()) {
+            draft = visible();
+            showingDraft = true;
+          }
           text = '';
           show();
         } else if (event === 'done') {
@@ -226,6 +240,7 @@ export function ChatView() {
         } else if (event === 'error') {
           finished = true;
           const stopped = data.code === 'stopped';
+          if (stopped) text = visible();
           if (!stopped || text) {
             const note: Message = {
               ...pending,
@@ -338,15 +353,17 @@ export function ChatView() {
             {streaming && (
               <div className="message assistant">
                 {streaming.text ? (
-                  <Markdown text={streaming.text} />
+                  <div className={streaming.draft ? 'answer-draft' : undefined}>
+                    <Markdown text={streaming.text} />
+                  </div>
                 ) : (
                   <div className="typing">
                     <Spinner small /> {streaming.status ? STATUS_TEXT[streaming.status] : 'Thinking…'}
                   </div>
                 )}
-                {streaming.text && streaming.status && (
+                {streaming.text && (streaming.status || streaming.draft) && (
                   <div className="typing small">
-                    <Spinner small /> {STATUS_TEXT[streaming.status]}
+                    <Spinner small /> {streaming.status ? STATUS_TEXT[streaming.status] : 'Finishing the answer…'}
                   </div>
                 )}
               </div>

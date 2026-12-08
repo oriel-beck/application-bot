@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { AccountBadges } from '@/components/account-badges';
 import { NeedsScope, toNumber, UsdInput } from '@/components/admin';
 import { useSession } from '@/components/session';
-import { Avatar, Badge, ConfirmModal, ErrorBox, Loading, Meter, useToast } from '@/components/ui';
+import { Avatar, BackLink, Badge, ConfirmModal, ErrorBox, Loading, Meter, useToast } from '@/components/ui';
 import { del, post, put } from '@/lib/api';
 import { dateTime, displayName, relative, usd } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -43,9 +43,9 @@ function Account() {
 
   return (
     <div className="stack-lg">
-      <p className="small" style={{ margin: 0 }}>
-        <Link href="/admin/accounts">← Accounts</Link>
-      </p>
+      <div>
+        <BackLink href="/admin/accounts">Accounts</BackLink>
+      </div>
       <div className="card">
         <div className="row" style={{ gap: 14 }}>
           <Avatar src={data.profile?.avatar} name={name} size={52} />

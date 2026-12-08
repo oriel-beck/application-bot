@@ -167,3 +167,30 @@ export const AtIcon = (p: P) => (
     <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
   </Icon>
 );
+export const DotsIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+  </Icon>
+);
+export const PinIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 17v5" />
+    <path d="M9 10.8V6h6v4.8l2.7 3.2a1 1 0 0 1-.8 1.6H7.1a1 1 0 0 1-.8-1.6z" />
+    <path d="M8 3h8" />
+  </Icon>
+);
+export const PinOffIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 17v5" />
+    <path d="M15 9.3V6M9 6v4.8l-2.7 3.2a1 1 0 0 0 .8 1.6H15" />
+    <path d="M8 3h8" />
+    <path d="m3 3 18 18" />
+  </Icon>
+);
+export const BackIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m15 18-6-6 6-6" />
+  </Icon>
+);

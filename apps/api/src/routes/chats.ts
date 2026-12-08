@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { usageOf, type RagEvent } from '@application-bot/bdfd-core/ai/rag.service.js';
@@ -53,11 +53,13 @@ export const chatRoutes =
           model: chats.model,
           source: chats.source,
           discordKind: chats.discordKind,
+          pinnedAt: chats.pinnedAt,
           updatedAt: chats.updatedAt
         })
         .from(chats)
         .where(eq(chats.user, user.id))
-        .orderBy(desc(chats.updatedAt))
+        // Pinned first (newest pin on top), then the rest by last activity.
+        .orderBy(sql`${chats.pinnedAt} desc nulls last`, desc(chats.updatedAt))
         .limit(500);
       return { chats: rows };
     });
@@ -86,10 +88,17 @@ export const chatRoutes =
     app.patch('/api/chats/:id', async (request) => {
       const user = currentUser(request);
       const chat = await owned(user.id, parse(id, request.params).id);
-      const body = parse(z.object({ title: title.optional(), model: modelId.optional() }), request.body);
+      const body = parse(
+        z.object({ title: title.optional(), model: modelId.optional(), pinned: z.boolean().optional() }),
+        request.body
+      );
       const [updated] = await db
         .update(chats)
-        .set({ ...(body.title ? { title: body.title } : {}), ...(body.model ? { model: body.model } : {}) })
+        .set({
+          ...(body.title ? { title: body.title } : {}),
+          ...(body.model ? { model: body.model } : {}),
+          ...(body.pinned === undefined ? {} : { pinnedAt: body.pinned ? (chat.pinnedAt ?? new Date()) : null })
+        })
         .where(eq(chats.id, chat.id))
         .returning();
       return { chat: updated };

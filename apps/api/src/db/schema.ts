@@ -54,6 +54,8 @@ export const chats = web.table(
     /** For chats imported from a support post or ticket. */
     discordChannel: bigint('discord_channel', { mode: 'bigint' }),
     discordKind: discordKind('discord_kind'),
+    /** Pinned to the top of the chat list since then. */
+    pinnedAt: timestamp('pinned_at', { mode: 'date' }),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
   },

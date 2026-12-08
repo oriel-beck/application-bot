@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CodeTools } from '@/components/code-tools';
-import { EditIcon, PlayIcon, RestoreIcon, TrashIcon } from '@/components/icons';
+import { EditIcon, RestoreIcon, TrashIcon } from '@/components/icons';
 import { Markdown } from '@/components/markdown';
-import { Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
+import { BackLink, Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
 import { del, patch, post } from '@/lib/api';
-import { dateTime, fenced, TOOLS_CODE_KEY } from '@/lib/format';
+import { dateTime, fenced } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { Artifact, ArtifactVersion } from '@/lib/types';
 import { Select } from '@/components/select';
@@ -76,9 +76,7 @@ export default function ArtifactPage() {
   return (
     <div className="page">
       <div className="page-inner">
-        <p className="small" style={{ marginBottom: 10 }}>
-          <Link href="/code">← Saved code</Link>
-        </p>
+        <BackLink href="/code">Saved code</BackLink>
         <div className="page-head">
           <div className="row">
             <h1>{artifact.title}</h1>
@@ -87,15 +85,6 @@ export default function ArtifactPage() {
           <div className="row">
             <button className="btn ghost" onClick={() => setRenaming(true)}>
               <EditIcon size={15} /> Rename
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                sessionStorage.setItem(TOOLS_CODE_KEY, version?.code ?? '');
-                router.push('/tools');
-              }}
-            >
-              <PlayIcon size={14} /> Open in tools
             </button>
             <button className="btn ghost" onClick={() => setDeleting(true)}>
               <TrashIcon size={15} /> Delete

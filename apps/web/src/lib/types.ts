@@ -40,6 +40,8 @@ export interface ChatSummary {
   model: string | null;
   source: 'web' | 'discord';
   discordKind: 'support_thread' | 'intl_thread' | 'ticket' | null;
+  /** Pinned to the top of the list since then. */
+  pinnedAt: string | null;
   updatedAt: string;
 }
 

@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { percent, relative, usd } from '@/lib/format';
 import type { WindowUsage } from '@/lib/types';
-import { CloseIcon } from './icons';
+import Link from 'next/link';
+import { BackIcon, CloseIcon } from './icons';
 
 // --- Toasts -------------------------------------------------------------------------------------
 
@@ -252,5 +253,15 @@ export function CopyButton({
     >
       {copied ? 'Copied' : label}
     </button>
+  );
+}
+
+/** "‹ Back to …" above a page title. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="back-link">
+      <BackIcon size={16} />
+      {children}
+    </Link>
   );
 }

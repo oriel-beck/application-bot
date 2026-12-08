@@ -13,11 +13,14 @@ import {
   LogoutIcon,
   Logo,
   MenuIcon,
+  PinIcon,
+  PinOffIcon,
   PlusIcon,
   ShieldIcon,
   ToolsIcon,
   TrashIcon
 } from './icons';
+import { Menu } from './menu';
 import { useSession } from './session';
 import { Avatar, Badge, ConfirmModal, Meter, PromptModal, Spinner, useToast } from './ui';
 import { LegalLinks } from './gate';
@@ -50,8 +53,8 @@ function Sidebar() {
   const groups = useMemo(() => {
     const out: { label: string; chats: ChatSummary[] }[] = [];
     const now = new Date();
-    for (const chat of chats ?? []) {
-      const label = dayGroup(chat.updatedAt, now);
+    for (const chat of sortChats(chats ?? [])) {
+      const label = chat.pinnedAt ? 'Pinned' : dayGroup(chat.updatedAt, now);
       const last = out.at(-1);
       if (last?.label === label) last.chats.push(chat);
       else out.push({ label, chats: [chat] });
@@ -153,20 +156,38 @@ function ChatItem({ chat }: { chat: ChatSummary }) {
   const [deleting, setDeleting] = useState(false);
   const active = params.id === chat.id;
 
+  const pin = async (pinned: boolean) => {
+    const pinnedAt = pinned ? new Date().toISOString() : null;
+    setChats((all) => sortChats(all.map((c) => (c.id === chat.id ? { ...c, pinnedAt } : c))));
+    try {
+      await patch(`/api/chats/${chat.id}`, { pinned });
+    } catch (err) {
+      setChats((all) => sortChats(all.map((c) => (c.id === chat.id ? { ...c, pinnedAt: chat.pinnedAt } : c))));
+      toast((err as Error).message, 'error');
+    }
+  };
+
   return (
     <>
       <div className={`chat-item ${active ? 'active' : ''}`}>
         <Link href={`/c/${chat.id}`} className="chat-link" title={chat.title || 'New chat'}>
+          {chat.pinnedAt && <PinIcon size={13} className="chat-source" />}
           {chat.source === 'discord' && <DiscordIcon size={14} className="chat-source" />}
           <span>{chat.title || 'New chat'}</span>
         </Link>
         <div className="chat-actions">
-          <button className="icon-btn tiny" onClick={() => setRenaming(true)} aria-label="Rename">
-            <EditIcon size={14} />
-          </button>
-          <button className="icon-btn tiny" onClick={() => setDeleting(true)} aria-label="Delete">
-            <TrashIcon size={14} />
-          </button>
+          <Menu
+            label={`Actions for ${chat.title || 'New chat'}`}
+            items={[
+              {
+                label: chat.pinnedAt ? 'Unpin' : 'Pin',
+                icon: chat.pinnedAt ? <PinOffIcon size={15} /> : <PinIcon size={15} />,
+                onSelect: () => void pin(!chat.pinnedAt)
+              },
+              { label: 'Rename', icon: <EditIcon size={15} />, onSelect: () => setRenaming(true) },
+              { label: 'Delete', icon: <TrashIcon size={15} />, onSelect: () => setDeleting(true), danger: true }
+            ]}
+          />
         </div>
       </div>
       {renaming && (
@@ -209,4 +230,16 @@ function ChatItem({ chat }: { chat: ChatSummary }) {
       )}
     </>
   );
+}
+
+/** Same order as the API: pinned first (newest pin on top), then by last activity. */
+function sortChats(all: ChatSummary[]): ChatSummary[] {
+  return [...all].sort((a, b) => {
+    if (a.pinnedAt || b.pinnedAt) {
+      if (!a.pinnedAt) return 1;
+      if (!b.pinnedAt) return -1;
+      return b.pinnedAt.localeCompare(a.pinnedAt);
+    }
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
 }

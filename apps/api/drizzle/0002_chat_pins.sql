@@ -1,0 +1,1 @@
+ALTER TABLE "web"."chats" ADD COLUMN "pinned_at" timestamp;
