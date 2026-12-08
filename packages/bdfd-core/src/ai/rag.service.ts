@@ -246,6 +246,35 @@ interface AnswerRun {
 type ChatMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 type CompletionMessage = OpenAI.Chat.Completions.ChatCompletionMessage;
 
+/** Sent after the last tool round's results. */
+export const LAST_TOOL_ROUND_NOTE =
+  'You have no tool calls left. Write your final answer now, without calling any tool, using what you found.';
+
+/**
+ * The conversation with every tool call and tool result rewritten as plain text, for the forced
+ * final answer: given structured tool calls, several models (Qwen, Gemini, DeepSeek via OpenRouter)
+ * call another tool instead of answering, even when no tools are declared.
+ */
+export function flattenToolHistory(messages: ChatMessage[]): ChatMessage[] {
+  const toolNames = new Map<string, string>();
+  return messages.map((message): ChatMessage => {
+    if (message.role === 'assistant' && message.tool_calls?.length) {
+      const calls = message.tool_calls.map((call) => {
+        if (call.type !== 'function') return '[called a tool]';
+        toolNames.set(call.id, call.function.name);
+        return `[called ${call.function.name} with ${call.function.arguments}]`;
+      });
+      const text = typeof message.content === 'string' && message.content ? `${message.content}\n` : '';
+      return { role: 'assistant', content: text + calls.join('\n') };
+    }
+    if (message.role === 'tool') {
+      const content = typeof message.content === 'string' ? message.content : JSON.stringify(message.content);
+      return { role: 'user', content: `[${toolNames.get(message.tool_call_id) ?? 'tool'} result]\n${content}` };
+    }
+    return message;
+  });
+}
+
 /**
  * Rebuilds OpenRouter's `reasoning_details` from streamed deltas: items are keyed by `index`, their
  * `text`/`summary` arrive in pieces, and other fields (type, format, signature, data, id) arrive whole.
@@ -550,8 +579,7 @@ export class RagService {
    * One model call. Streams when the run has `onEvent` (text deltas are emitted as they arrive
    * and tool calls are assembled from their fragments); otherwise a plain request.
    *
-   * `toolChoice: 'none'` still sends the tool definitions: some providers (e.g. Anthropic through
-   * OpenRouter) return an empty answer when the history holds tool calls but no tools are declared.
+   * `toolChoice: 'none'` (the forced final answer) sends no tool definitions at all.
    */
   private async complete(
     messages: ChatMessage[],
@@ -564,8 +592,9 @@ export class RagService {
     const params = {
       model: run.model,
       messages,
-      tools: WIKI_AGENT_TOOLS,
-      tool_choice: toolChoice,
+      // The final call declares no tools: several models (Qwen, Gemini via OpenRouter) ignore
+      // `tool_choice: 'none'` and call one anyway, leaving no answer text.
+      ...(toolChoice === 'auto' ? { tools: WIKI_AGENT_TOOLS, tool_choice: 'auto' as const } : {}),
       max_tokens: run.maxTokens + (reasoningTokens ?? 0),
       temperature: 0,
       // OpenRouter's extension; the OpenAI SDK sends unknown fields as they are.
@@ -728,11 +757,18 @@ export class RagService {
         role: 'system',
         content: this.buildSystemContent(context)
       };
+
+      if (round === maxRounds - 1) {
+        // Some models keep checking and searching until they run out of rounds; tell them.
+        messages.push({ role: 'user', content: LAST_TOOL_ROUND_NOTE });
+      }
     }
 
+    // Plain-text history: with tool calls in it, several models call another tool instead of answering,
+    // even when none are declared.
     const final = await this.complete(
       [
-        ...messages,
+        ...flattenToolHistory(messages),
         {
           role: 'user',
           content:

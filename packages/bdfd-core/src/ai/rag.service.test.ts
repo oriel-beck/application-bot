@@ -5,6 +5,8 @@ import type { BdscriptFunctionIndex } from './bdscript-function-index.js';
 import { BdscriptValidationError } from './bdscript-validation.js';
 import {
   EmptyAnswerError,
+  flattenToolHistory,
+  LAST_TOOL_ROUND_NOTE,
   RagService,
   ReasoningDetails,
   type RagEvent,
@@ -288,7 +290,7 @@ describe('RagService empty answers', () => {
     const { run, requests } = serviceWith([{ content: '' }, { content: 'Use `$charCount`.' }]);
     expect(await run()).toBe('Use `$charCount`.');
     expect(requests).toHaveLength(2);
-    expect(requests[1]!.toolChoice).toBe('none');
+    expect(requests[1]!.tools).toBe(false);
     expect(requests[1]!.reasoning).toBeUndefined();
     expect(requests[1]!.maxTokens).toBe(1024);
   });
@@ -304,5 +306,35 @@ describe('RagService empty answers', () => {
   it('throws EmptyAnswerError when the final answer is empty too', async () => {
     const { run } = serviceWith([{ content: '' }, { content: '  ' }]);
     await expect(run()).rejects.toBeInstanceOf(EmptyAnswerError);
+  });
+});
+
+describe('final answer after tool rounds', () => {
+  it('rewrites tool calls and results as plain text', () => {
+    const flat = flattenToolHistory([
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'q' },
+      {
+        role: 'assistant',
+        content: 'Checking.',
+        tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search_wiki', arguments: '{"query":"x"}' } }]
+      },
+      { role: 'tool', tool_call_id: 'c1', content: 'Found 1 excerpt' }
+    ]);
+    expect(flat.slice(2)).toEqual([
+      { role: 'assistant', content: 'Checking.\n[called search_wiki with {"query":"x"}]' },
+      { role: 'user', content: '[search_wiki result]\nFound 1 excerpt' }
+    ]);
+  });
+
+  it('warns after the last tool round and asks for the answer without tools or tool history', async () => {
+    const check = { toolCalls: [{ name: 'check_bdscript_code', args: { codes: [FIXED] } }] };
+    const { run, requests } = serviceWith([check, check, check, check, check, check, { content: 'done' }]);
+    expect(await run()).toBe('done');
+    const final = requests[6]!;
+    expect(final.tools).toBe(false);
+    expect(final.messages.some((m) => m.role === 'tool' || ('tool_calls' in m && m.tool_calls))).toBe(false);
+    expect(final.messages.some((m) => m.content === LAST_TOOL_ROUND_NOTE)).toBe(true);
+    expect(requests[5]!.messages.some((m) => m.content === LAST_TOOL_ROUND_NOTE)).toBe(false);
   });
 });
