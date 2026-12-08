@@ -709,6 +709,7 @@ function SaveCodeModal({
   const [mode, setMode] = useState<'new' | 'update'>(code.target ? 'update' : 'new');
   const [target, setTarget] = useState<string | null>(code.target);
   const [title, setTitle] = useState('');
+  const [trigger, setTrigger] = useState('');
   const [suggesting, setSuggesting] = useState(true);
   const [busy, setBusy] = useState(false);
   /** Saving as new hit a name that's taken: offer to update that one instead. */
@@ -738,9 +739,22 @@ function SaveCodeModal({
 
   const options = saved.data?.artifacts ?? [];
   const hasSaved = options.length > 0;
+  const targetItem = mode === 'update' ? options.find((a) => a.id === target) : undefined;
 
-  const update = async (artifactId: string, name: string) => {
+  // Updating: start from the chosen code's trigger (until the user types their own).
+  const triggerEdited = useRef(false);
+  const targetTrigger = targetItem?.trigger ?? '';
+  useEffect(() => {
+    if (mode === 'update' && !triggerEdited.current) setTrigger(targetTrigger);
+  }, [mode, targetTrigger]);
+
+  /** `current`: the saved code's trigger now, or undefined when unknown (then only a typed one is set). */
+  const update = async (artifactId: string, name: string, current?: string | null) => {
     await post(`/api/artifacts/${artifactId}/versions`, { code: code.code, note: 'Updated from a chat' });
+    const next = trigger.trim();
+    if (current === undefined ? next : next !== (current ?? '')) {
+      await patch(`/api/artifacts/${artifactId}`, { trigger: next });
+    }
     onClose();
     toast(`Updated “${name}” with a new version.`, 'success');
   };
@@ -751,14 +765,14 @@ function SaveCodeModal({
       if (conflict) {
         await update(conflict.id, conflict.title);
       } else if (mode === 'update') {
-        const item = options.find((a) => a.id === target);
-        if (item) await update(item.id, item.title);
+        if (targetItem) await update(targetItem.id, targetItem.title, targetItem.trigger ?? null);
       } else {
         await post('/api/artifacts', {
           title: title.trim(),
           code: code.code,
           language: code.language || 'bdscript',
-          messageId: code.messageId
+          messageId: code.messageId,
+          trigger: trigger.trim() || undefined
         });
         onClose();
         toast('Saved to Saved code.', 'success');
@@ -853,6 +867,21 @@ function SaveCodeModal({
             <span className="hint">This code becomes its next version. Older versions are kept for 30 days.</span>
           </div>
         )}
+        <label className="field">
+          <span>
+            Command trigger <span className="hint">(optional)</span>
+          </span>
+          <input
+            className="mono"
+            value={trigger}
+            maxLength={300}
+            placeholder="!warn or $onJoined[…]"
+            onChange={(e) => {
+              triggerEdited.current = true;
+              setTrigger(e.target.value);
+            }}
+          />
+        </label>
         <div className="row end">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
