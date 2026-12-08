@@ -1,0 +1,46 @@
+import OpenAI from 'openai';
+import { describe, expect, it } from 'vitest';
+import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
+import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { classifyFailure, historyFrom, titleFrom } from './chat-utils.js';
+
+describe('titleFrom', () => {
+  it('uses the first words of the question, without code', () => {
+    expect(titleFrom('How do I  make a\nban command?')).toBe('How do I make a ban command?');
+    expect(titleFrom('Fix this ```\n$ban\n``` please')).toBe('Fix this please');
+    expect(titleFrom('```\n$ban\n```')).toBe('Code question');
+    const long = titleFrom('word '.repeat(40));
+    expect(long.length).toBeLessThanOrEqual(61);
+    expect(long.endsWith('word…')).toBe(true);
+  });
+});
+
+describe('historyFrom', () => {
+  it('keeps finished turns and starts with a question', () => {
+    const rows = [
+      { role: 'assistant' as const, content: 'a0', status: 'complete' },
+      { role: 'user' as const, content: 'q1', status: 'complete' },
+      { role: 'assistant' as const, content: 'err', status: 'error' },
+      { role: 'user' as const, content: 'q2', status: 'complete' },
+      { role: 'assistant' as const, content: 'a2', status: 'complete' }
+    ];
+    expect(historyFrom(rows)).toEqual([
+      { role: 'user', content: 'q1' },
+      { role: 'user', content: 'q2' },
+      { role: 'assistant', content: 'a2' }
+    ]);
+  });
+});
+
+describe('classifyFailure', () => {
+  it('maps errors to user-facing codes', () => {
+    expect(classifyFailure(new Error('x'), true).code).toBe('stopped');
+    expect(classifyFailure(new BdscriptValidationError(['bad'], []), false).code).toBe('validation');
+    expect(classifyFailure(new EmptyAnswerError(), false).code).toBe('empty');
+    const apiError = (status: number) =>
+      OpenAI.APIError.generate(status, { error: { message: 'no' } }, 'no', new Headers());
+    expect(classifyFailure(apiError(402), false).code).toBe('provider_refused');
+    expect(classifyFailure(apiError(429), false).code).toBe('rate_limited');
+    expect(classifyFailure(new Error('boom'), false).code).toBe('failed');
+  });
+});

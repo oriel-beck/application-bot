@@ -1,0 +1,74 @@
+import { z } from 'zod';
+
+const csv = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((value) =>
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    );
+
+const schema = z.object({
+  NODE_ENV: z.string().default('development'),
+  PORT: z.coerce.number().int().default(3001),
+  HOST: z.string().default('0.0.0.0'),
+  /** Origin the browser uses (the Vercel site, or the VPS domain later). Cookies, the OAuth callback and CSRF checks depend on it. */
+  PUBLIC_URL: z.url(),
+  /**
+   * Shared secret the frontend's proxy sends in `x-bdfd-proxy-secret`, so only it can reach the
+   * API. Required in production.
+   */
+  PROXY_SECRET: z.string().min(32).optional(),
+
+  DATABASE_URL: z.string(),
+  REDIS_HOST: z.string().default('localhost'),
+  CHROMA_URL: z.string().optional(),
+  /** Where `bdscript-functions.json` & co. live (the bot's `json/`). */
+  DATA_DIR: z.string().optional(),
+
+  DISCORD_CLIENT_ID: z.string(),
+  DISCORD_CLIENT_SECRET: z.string(),
+  /** The bot's token: membership and role checks go through the bot, so no privileged intent is needed. */
+  BOT_TOKEN: z.string(),
+  GUILD_ID: z.string().default('566363823137882154'),
+
+  OPENROUTER_API_KEY: z.string(),
+  DEFAULT_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
+  RECOMMENDED_MODELS: csv(
+    'google/gemini-3.1-flash-lite,openai/gpt-6-luna,google/gemini-3.7-flash,openai/gpt-6.1-terra'
+  ),
+  /** Models above either price (USD per million tokens) or matching the blocklist are premium (not offered yet). */
+  PREMIUM_MAX_PROMPT_PER_M: z.coerce.number().default(1.5),
+  PREMIUM_MAX_COMPLETION_PER_M: z.coerce.number().default(6),
+  PREMIUM_BLOCKLIST: csv('*fable*,*astra*,*opus*,*-pro,*-pro:*,~*'),
+  MIN_CONTEXT: z.coerce.number().int().default(32_000),
+  MAX_TOKENS: z.coerce.number().int().default(4096),
+  FINAL_REASONING_TOKENS: z.coerce.number().int().default(2048),
+
+  /** Built-in limits when `/ai-access limit` set no default (USD, 5-hour session / week). */
+  DEFAULT_SESSION_USD: z.coerce.number().default(0.1),
+  DEFAULT_WEEKLY_USD: z.coerce.number().default(0.75),
+  /** All users together, per UTC day, including free repair retries. */
+  DAILY_CAP_USD: z.coerce.number().default(5),
+
+  NTFY_URL: z.string().default('https://ntfy.sh'),
+  NTFY_TOPIC: z.string().optional(),
+  /** Alert when the OpenRouter balance falls below this. */
+  LOW_BALANCE_USD: z.coerce.number().default(5),
+  /** Alert when the key has used this share of its limit. */
+  KEY_USAGE_ALERT_RATIO: z.coerce.number().default(0.7)
+});
+
+export type Config = z.infer<typeof schema> & { publicOrigin: string; secureCookies: boolean };
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.parse(env);
+  if (parsed.NODE_ENV === 'production' && !parsed.PROXY_SECRET) {
+    throw new Error('PROXY_SECRET is required in production');
+  }
+  const url = new URL(parsed.PUBLIC_URL);
+  return { ...parsed, publicOrigin: url.origin, secureCookies: url.protocol === 'https:' };
+}

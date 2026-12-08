@@ -1,0 +1,70 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Redis } from 'ioredis';
+import OpenAI from 'openai';
+import { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { Alerter, startOpenRouterMonitor } from './alerts.js';
+import { loadConfig } from './config.js';
+import { connectDb } from './db/index.js';
+import { DiscordClient } from './discord.js';
+import { ModelCatalog } from './models.js';
+import { buildServer } from './server.js';
+import { AccessService, SessionService, UsageService } from './services.js';
+
+const config = loadConfig();
+const here = dirname(fileURLToPath(import.meta.url));
+
+const { db } = await connectDb(config.DATABASE_URL, join(here, '..', 'drizzle'));
+const redis = new Redis({ host: config.REDIS_HOST });
+
+const rag = new RagService({
+  client: new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY }),
+  model: config.DEFAULT_MODEL,
+  maxTokens: config.MAX_TOKENS,
+  dataDir: config.DATA_DIR,
+  finalReasoningTokens: config.FINAL_REASONING_TOKENS
+});
+// Start serving while the index loads; questions get 503 until it's ready.
+rag.init().catch((err: unknown) => console.error('[rag] init failed:', err));
+
+const discord = new DiscordClient({
+  clientId: config.DISCORD_CLIENT_ID,
+  clientSecret: config.DISCORD_CLIENT_SECRET,
+  botToken: config.BOT_TOKEN,
+  redirectUri: `${config.publicOrigin}/api/auth/callback`
+});
+const fallbackLimits = { sessionUsd: config.DEFAULT_SESSION_USD, weeklyUsd: config.DEFAULT_WEEKLY_USD };
+const alerter = new Alerter(redis, config.NTFY_URL, config.NTFY_TOPIC);
+const catalog = new ModelCatalog({
+  minContext: config.MIN_CONTEXT,
+  maxPromptPerM: config.PREMIUM_MAX_PROMPT_PER_M,
+  maxCompletionPerM: config.PREMIUM_MAX_COMPLETION_PER_M,
+  premiumBlocklist: config.PREMIUM_BLOCKLIST,
+  recommended: config.RECOMMENDED_MODELS,
+  defaultModel: config.DEFAULT_MODEL
+});
+
+const app = await buildServer({
+  config,
+  db,
+  redis,
+  rag,
+  discord,
+  access: new AccessService(db, redis, discord, config.GUILD_ID, fallbackLimits),
+  sessions: new SessionService(db),
+  usage: new UsageService(db, config.DAILY_CAP_USD),
+  catalog,
+  alerter
+});
+startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
+  usageRatio: config.KEY_USAGE_ALERT_RATIO,
+  lowBalanceUsd: config.LOW_BALANCE_USD
+});
+
+await app.listen({ port: config.PORT, host: config.HOST });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void app.close().then(() => process.exit(0));
+  });
+}

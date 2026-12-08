@@ -7,6 +7,7 @@ FROM base AS installer
 COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn/releases .yarn/releases
 # Every workspace's package.json must be here, or `--immutable` sees a lockfile change.
+COPY apps/api/package.json apps/api/
 COPY apps/bot/package.json apps/bot/
 COPY packages/bdfd-core/package.json packages/bdfd-core/
 RUN yarn install --immutable
@@ -14,7 +15,7 @@ RUN yarn install --immutable
 FROM installer AS builder
 COPY packages/bdfd-core packages/bdfd-core
 COPY apps/bot apps/bot
-RUN yarn build
+RUN yarn build:bot
 
 FROM node:22-alpine AS runner
 LABEL org.opencontainers.image.source=https://github.com/oriel-beck/application-bot

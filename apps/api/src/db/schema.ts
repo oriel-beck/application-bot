@@ -1,0 +1,176 @@
+import {
+  bigint,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid
+} from 'drizzle-orm/pg-core';
+
+/** The API's own tables. Migrations: apps/api/drizzle. */
+export const web = pgSchema('web');
+
+export const users = web.table('users', {
+  id: bigint('id', { mode: 'bigint' }).primaryKey(),
+  username: text('username').notNull(),
+  displayName: text('display_name'),
+  avatar: text('avatar'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { mode: 'date' }).notNull().defaultNow()
+});
+
+/** Login sessions; only a SHA-256 of the cookie token is stored. */
+export const sessions = web.table(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { mode: 'date' }).notNull()
+  },
+  (t) => [index('sessions_user_idx').on(t.user)]
+);
+
+export const chatSource = web.enum('chat_source', ['web', 'discord']);
+export const discordKind = web.enum('discord_kind', ['support_thread', 'intl_thread', 'ticket']);
+
+export const chats = web.table(
+  'chats',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    model: text('model'),
+    source: chatSource('source').notNull().default('web'),
+    /** For chats imported from a support post or ticket. */
+    discordChannel: bigint('discord_channel', { mode: 'bigint' }),
+    discordKind: discordKind('discord_kind'),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [
+    index('chats_user_updated_idx').on(t.user, t.updatedAt),
+    uniqueIndex('chats_user_discord_channel_idx').on(t.user, t.discordChannel)
+  ]
+);
+
+export const messageRole = web.enum('message_role', ['user', 'assistant']);
+export const messageStatus = web.enum('message_status', ['complete', 'error', 'stopped']);
+
+export const messages = web.table(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chat: uuid('chat')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    role: messageRole('role').notNull(),
+    content: text('content').notNull(),
+    status: messageStatus('status').notNull().default('complete'),
+    /** Assistant messages: the model that wrote it. */
+    model: text('model'),
+    /** Assistant messages: `{ title, url }[]` wiki pages. */
+    sources: jsonb('sources'),
+    /** Assistant messages: what the user was charged (USD). */
+    cost: doublePrecision('cost'),
+    /** Imported Discord questions asked by someone other than the chat's owner. */
+    askedById: bigint('asked_by_id', { mode: 'bigint' }),
+    askedByName: text('asked_by_name'),
+    /** Imported from `ai_exchange_log`. */
+    exchangeId: uuid('exchange_id'),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [index('messages_chat_created_idx').on(t.chat, t.createdAt)]
+);
+
+/** Saved code. Saved only when the user asks; each save of new code is a version. */
+export const artifacts = web.table(
+  'artifacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    language: text('language').notNull().default('bdscript'),
+    /** The chat message the code was first saved from, if any. */
+    sourceMessage: uuid('source_message').references(() => messages.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [index('artifacts_user_updated_idx').on(t.user, t.updatedAt)]
+);
+
+export const artifactVersions = web.table(
+  'artifact_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    artifact: uuid('artifact')
+      .notNull()
+      .references(() => artifacts.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    code: text('code').notNull(),
+    note: text('note'),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex('artifact_versions_artifact_version_idx').on(t.artifact, t.version)]
+);
+
+/** One row per answer (or failed attempt that cost money). */
+export const usageEvents = web.table(
+  'usage_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chat: uuid('chat').references(() => chats.id, { onDelete: 'set null' }),
+    model: text('model').notNull(),
+    /** Everything OpenRouter charged, repairs included (USD). */
+    cost: doublePrecision('cost').notNull(),
+    /** Part of `cost` spent on repair retries; not billed to the user. */
+    repairCost: doublePrecision('repair_cost').notNull().default(0),
+    promptTokens: integer('prompt_tokens').notNull().default(0),
+    completionTokens: integer('completion_tokens').notNull().default(0),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [
+    index('usage_events_user_created_idx').on(t.user, t.createdAt),
+    index('usage_events_created_idx').on(t.createdAt)
+  ]
+);
+
+export const windowKind = web.enum('window_kind', ['session', 'week']);
+
+/** When each user's current 5-hour and weekly windows started. */
+export const usageWindows = web.table(
+  'usage_windows',
+  {
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: windowKind('kind').notNull(),
+    startedAt: timestamp('started_at', { mode: 'date' }).notNull()
+  },
+  (t) => [primaryKey({ columns: [t.user, t.kind] })]
+);
+
+/** Which `ai_exchange_log` rows each user already has in their chats. */
+export const importedExchanges = web.table(
+  'imported_exchanges',
+  {
+    user: bigint('user', { mode: 'bigint' }).notNull(),
+    exchange: uuid('exchange').notNull(),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.user, t.exchange] })]
+);
