@@ -92,6 +92,7 @@ export interface WebModel {
 export interface ArtifactSummary {
   id: string;
   title: string;
+  trigger: string | null;
   language: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -101,6 +102,8 @@ export interface ArtifactSummary {
 export interface Artifact {
   id: string;
   title: string;
+  /** The BDFD command trigger, when known (imported commands). */
+  trigger: string | null;
   language: string;
   sourceMessage: string | null;
   createdAt: string;

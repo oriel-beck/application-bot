@@ -51,12 +51,13 @@ export const REFS_MAX = 5;
 /** A question with its @-attached saved code appended, as the model sees it. */
 export function withCodeRefs(
   content: string,
-  refs: { title: string; version: number; language: string; code: string }[] | null | undefined
+  refs: { title: string; version: number; language: string; code: string; trigger?: string | null }[] | null | undefined
 ): string {
   if (!refs?.length) return content;
   const blocks = refs.map((r) => {
     const fence = r.code.includes('```') ? '~~~~' : '```';
-    return `Saved code "${r.title}" (version ${r.version}):\n${fence}${r.language || 'bdscript'}\n${r.code}\n${fence}`;
+    const trigger = r.trigger ? ` — command trigger: \`${r.trigger}\`` : '';
+    return `Saved code "${r.title}" (version ${r.version})${trigger}:\n${fence}${r.language || 'bdscript'}\n${r.code}\n${fence}`;
   });
   return `${content}\n\n---\nThe user attached this saved code ("@Name" in their message refers to the code named Name):\n\n${blocks.join('\n\n')}`;
 }

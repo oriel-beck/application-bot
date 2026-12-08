@@ -100,6 +100,7 @@ export const messages = web.table(
 export interface CodeRef {
   id: string;
   title: string;
+  trigger?: string | null;
   version: number;
   language: string;
   code: string;
@@ -115,6 +116,8 @@ export const artifacts = web.table(
       .references(() => users.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     language: text('language').notNull().default('bdscript'),
+    /** The BDFD command trigger (\`!warn\`, \`$onJoined[...]\`), when the user gave one (imports). */
+    trigger: text('trigger'),
     /** The chat message the code was first saved from, if any. */
     sourceMessage: uuid('source_message').references(() => messages.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),

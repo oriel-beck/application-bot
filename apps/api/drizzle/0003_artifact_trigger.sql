@@ -1,0 +1,1 @@
+ALTER TABLE "web"."artifacts" ADD COLUMN "trigger" text;

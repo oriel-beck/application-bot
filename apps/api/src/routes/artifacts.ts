@@ -14,6 +14,12 @@ const DAY_MS = 86_400_000;
 const id = z.object({ id: z.uuid() });
 const ids = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
 const title = z.string().trim().min(1).max(120);
+/** A BDFD command trigger; empty clears it. */
+const trigger = z
+  .string()
+  .trim()
+  .max(300)
+  .transform((t) => t || null);
 
 type ArtifactRow = typeof artifacts.$inferSelect;
 
@@ -47,6 +53,7 @@ export async function loadCodeRefs(db: Db, userId: bigint, refIds: string[]): Pr
     .select({
       id: artifacts.id,
       title: artifacts.title,
+      trigger: artifacts.trigger,
       language: artifacts.language,
       version: artifactVersions.version,
       code: artifactVersions.code
@@ -124,6 +131,7 @@ export const artifactRoutes =
         .select({
           id: artifacts.id,
           title: artifacts.title,
+          trigger: artifacts.trigger,
           language: artifacts.language,
           updatedAt: artifacts.updatedAt,
           deletedAt: artifacts.deletedAt,
@@ -216,6 +224,7 @@ export const artifactRoutes =
           title,
           code: z.string().min(1).max(CODE_MAX),
           language: z.string().max(30).default('bdscript'),
+          trigger: trigger.optional(),
           messageId: z.uuid().optional()
         }),
         request.body
@@ -233,7 +242,13 @@ export const artifactRoutes =
       const artifact = await db.transaction(async (tx) => {
         const [created] = await tx
           .insert(artifacts)
-          .values({ user: user.id, title: body.title, language: body.language, sourceMessage: body.messageId ?? null })
+          .values({
+            user: user.id,
+            title: body.title,
+            language: body.language,
+            trigger: body.trigger ?? null,
+            sourceMessage: body.messageId ?? null
+          })
           .returning();
         await tx.insert(artifactVersions).values({ artifact: created!.id, version: 1, code: body.code });
         return created!;
@@ -282,12 +297,18 @@ export const artifactRoutes =
     app.patch('/api/artifacts/:id', async (request) => {
       const user = currentUser(request);
       const artifact = await owned(user.id, parse(id, request.params).id);
-      const body = parse(z.object({ title }), request.body);
-      const existing = await findByName(user.id, body.title, artifact.id);
-      if (existing) throw nameTaken(existing);
+      const body = parse(z.object({ title: title.optional(), trigger: trigger.optional() }), request.body);
+      if (body.title) {
+        const existing = await findByName(user.id, body.title, artifact.id);
+        if (existing) throw nameTaken(existing);
+      }
       const [updated] = await db
         .update(artifacts)
-        .set({ title: body.title, updatedAt: new Date() })
+        .set({
+          ...(body.title ? { title: body.title } : {}),
+          ...(body.trigger !== undefined ? { trigger: body.trigger } : {}),
+          updatedAt: new Date()
+        })
         .where(eq(artifacts.id, artifact.id))
         .returning();
       return { artifact: updated };

@@ -29,6 +29,7 @@ export default function ArtifactPage() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [editingTrigger, setEditingTrigger] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reverting, setReverting] = useState(false);
 
@@ -90,6 +91,21 @@ export default function ArtifactPage() {
               <TrashIcon size={15} /> Delete
             </button>
           </div>
+        </div>
+        <div className="trigger-line small">
+          {artifact.trigger ? (
+            <>
+              <span className="muted">Trigger</span>
+              <code>{artifact.trigger}</code>
+              <button className="link-button" onClick={() => setEditingTrigger(true)}>
+                Change
+              </button>
+            </>
+          ) : (
+            <button className="link-button" onClick={() => setEditingTrigger(true)}>
+              Add the command trigger
+            </button>
+          )}
         </div>
 
         <div className="split">
@@ -196,6 +212,28 @@ export default function ArtifactPage() {
               });
               setData({ artifact: updated, versions, keepDays });
               setRenaming(false);
+            } catch (err) {
+              toast((err as Error).message, 'error');
+            }
+          }}
+        />
+      )}
+      {editingTrigger && (
+        <PromptModal
+          title={artifact.trigger ? 'Change the trigger' : 'Add the command trigger'}
+          label="Trigger (leave empty to remove it)"
+          initial={artifact.trigger ?? ''}
+          placeholder="!warn or $onJoined[…]"
+          allowEmpty
+          mono
+          onClose={() => setEditingTrigger(false)}
+          onSubmit={async (trigger) => {
+            try {
+              const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
+                trigger
+              });
+              setData({ artifact: updated, versions, keepDays });
+              setEditingTrigger(false);
             } catch (err) {
               toast((err as Error).message, 'error');
             }

@@ -72,6 +72,11 @@ describe('withCodeRefs', () => {
     expect(out).toContain('Fix this');
     expect(out).toContain('Saved code "Ban command" (version 2):\n```bdscript\n$ban[$mentioned[1]]\n```');
   });
+  it('names the command trigger when there is one', () => {
+    expect(withCodeRefs('q', [{ ...ref, trigger: '!ban' }])).toContain(
+      'Saved code "Ban command" (version 2) — command trigger: `!ban`:'
+    );
+  });
   it('uses another fence when the code contains backticks', () => {
     expect(withCodeRefs('q', [{ ...ref, code: '```' }])).toContain('~~~~bdscript\n```\n~~~~');
   });

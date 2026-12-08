@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CodeIcon, RestoreIcon, SearchIcon, TrashIcon } from '@/components/icons';
+import { CodeIcon, PlusIcon, RestoreIcon, SearchIcon, TrashIcon } from '@/components/icons';
+import { ImportCodeModal } from '@/components/import-code';
 import { Badge, ConfirmModal, ErrorBox, Loading, useToast } from '@/components/ui';
 import { ApiError, post } from '@/lib/api';
 import { relative } from '@/lib/format';
@@ -30,6 +31,7 @@ export default function SavedCodePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     setSelected(new Set());
@@ -120,10 +122,13 @@ export default function SavedCodePage() {
           <div>
             <h1>Saved code</h1>
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              Code you saved from your chats. Every change is kept as a new version. Mention saved code in a chat with{' '}
-              <strong>@</strong>.
+              Code you saved from your chats or imported from BDFD. Every change is kept as a new version. Mention saved
+              code in a chat with <strong>@</strong>.
             </p>
           </div>
+          <button className="btn primary" onClick={() => setImporting(true)}>
+            <PlusIcon size={15} /> Import command
+          </button>
         </div>
 
         <nav className="tabs" style={{ marginBottom: 16 }}>
@@ -144,7 +149,11 @@ export default function SavedCodePage() {
               <>
                 <p>Nothing saved yet.</p>
                 <p className="muted small" style={{ margin: 0 }}>
-                  Use <strong>Save</strong> on a code block in a chat to keep it here.
+                  Use <strong>Save</strong> on a code block in a chat to keep it here, or{' '}
+                  <button className="link-button" onClick={() => setImporting(true)}>
+                    import a command
+                  </button>{' '}
+                  from BDFD.
                 </p>
               </>
             ) : (
@@ -247,7 +256,9 @@ export default function SavedCodePage() {
                         <CodeIcon />
                         <div className="list-item-main">
                           <div className="list-item-title">{a.title}</div>
-                          <div className="muted small">Updated {relative(a.updatedAt)}</div>
+                          <div className="muted small">
+                            {a.trigger && <span className="mono">{a.trigger} · </span>}Updated {relative(a.updatedAt)}
+                          </div>
                         </div>
                         <Badge>{a.language}</Badge>
                         <Badge>v{a.versions ?? 1}</Badge>
@@ -284,6 +295,7 @@ export default function SavedCodePage() {
         )}
       </div>
 
+      {importing && <ImportCodeModal onClose={() => setImporting(false)} />}
       {pending?.kind === 'trash' && (
         <ConfirmModal
           title={`Delete ${count(pending.ids.length)}?`}

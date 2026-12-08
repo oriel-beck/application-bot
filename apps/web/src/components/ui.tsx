@@ -79,6 +79,9 @@ export function PromptModal({
   label,
   initial = '',
   submitLabel = 'Save',
+  placeholder,
+  allowEmpty = false,
+  mono = false,
   onSubmit,
   onClose
 }: {
@@ -86,6 +89,10 @@ export function PromptModal({
   label: string;
   initial?: string;
   submitLabel?: string;
+  placeholder?: string;
+  /** Allow saving an empty value (to clear an optional field). */
+  allowEmpty?: boolean;
+  mono?: boolean;
   onSubmit: (value: string) => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -97,7 +104,7 @@ export function PromptModal({
         className="stack"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!value.trim()) return;
+          if (!allowEmpty && !value.trim()) return;
           setBusy(true);
           try {
             await onSubmit(value.trim());
@@ -108,13 +115,20 @@ export function PromptModal({
       >
         <label className="field">
           <span>{label}</span>
-          <input autoFocus value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} />
+          <input
+            autoFocus
+            className={mono ? 'mono' : undefined}
+            value={value}
+            maxLength={allowEmpty ? 300 : 120}
+            placeholder={placeholder}
+            onChange={(e) => setValue(e.target.value)}
+          />
         </label>
         <div className="row end">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || !value.trim()}>
+          <button className="btn primary" disabled={busy || (!allowEmpty && !value.trim())}>
             {submitLabel}
           </button>
         </div>
