@@ -7,6 +7,7 @@ import { roleColor } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { GuildRole, Scope } from '@/lib/types';
 import { useSession } from './session';
+import { Select } from './select';
 
 export const SCOPE_LABELS: Record<Scope, string> = {
   'usage.view': 'View usage',
@@ -86,17 +87,21 @@ export function RoleSelect({
   exclude?: string[];
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={!roles}>
-      <option value="">{roles ? 'Choose a role…' : 'Loading roles…'}</option>
-      {roles
-        ?.filter((r) => !exclude.includes(r.id))
-        .map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-            {r.managed ? ' (bot)' : ''}
-          </option>
-        ))}
-    </select>
+    <Select
+      value={value || null}
+      onChange={onChange}
+      disabled={!roles}
+      placeholder={roles ? 'Choose a role…' : 'Loading roles…'}
+      aria-label="Role"
+      options={(roles ?? [])
+        .filter((r) => !exclude.includes(r.id))
+        .map((r) => ({
+          value: r.id,
+          label: r.name,
+          hint: r.managed ? 'bot' : undefined,
+          icon: <span className="role-dot" style={{ background: roleColor(r.color) }} />
+        }))}
+    />
   );
 }
 

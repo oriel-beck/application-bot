@@ -5,8 +5,9 @@ import { NeedsScope, RoleName, RoleSelect, toNumber, UsdInput, useGuildRoles } f
 import { TrashIcon } from '@/components/icons';
 import { Badge, ErrorBox, Loading, useToast } from '@/components/ui';
 import { del, put } from '@/lib/api';
-import { dateTime, usd } from '@/lib/format';
+import { dateTime, roleColor, usd } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { Select } from '@/components/select';
 
 interface AccessResponse {
   roles: { role: string; mode: 'allow' | 'block'; addedBy: string; createdAt: string }[];
@@ -103,14 +104,16 @@ function Access() {
           <div className="grow" style={{ minWidth: 200 }}>
             <RoleSelect roles={roles} value={newRole} onChange={setNewRole} />
           </div>
-          <select
-            style={{ width: 'auto' }}
+          <Select
+            style={{ width: 'auto', minWidth: 110 }}
             value={newMode}
-            onChange={(e) => setNewMode(e.target.value as 'allow' | 'block')}
-          >
-            <option value="allow">Allow</option>
-            <option value="block">Block</option>
-          </select>
+            onChange={setNewMode}
+            aria-label="Allow or block"
+            options={[
+              { value: 'allow' as const, label: 'Allow' },
+              { value: 'block' as const, label: 'Block' }
+            ]}
+          />
           <button
             className="btn primary"
             disabled={!newRole}
@@ -182,14 +185,18 @@ function Access() {
         <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
           <label className="field grow" style={{ minWidth: 200 }}>
             <span>For</span>
-            <select value={limitRole} onChange={(e) => setLimitRole(e.target.value)}>
-              <option value="default">Everyone (default)</option>
-              {roles?.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={limitRole}
+              onChange={setLimitRole}
+              options={[
+                { value: 'default', label: 'Everyone (default)' },
+                ...(roles ?? []).map((r) => ({
+                  value: r.id,
+                  label: r.name,
+                  icon: <span className="role-dot" style={{ background: roleColor(r.color) }} />
+                }))
+              ]}
+            />
           </label>
           <label className="field" style={{ width: 130 }}>
             <span>Per 5 hours</span>

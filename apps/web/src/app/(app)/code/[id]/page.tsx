@@ -11,6 +11,7 @@ import { del, patch, post } from '@/lib/api';
 import { dateTime, fenced, TOOLS_CODE_KEY } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { Artifact, ArtifactVersion } from '@/lib/types';
+import { Select } from '@/components/select';
 
 /** One piece of saved code: its versions, editing (a save makes a new version), check and simulate. */
 export default function ArtifactPage() {
@@ -100,19 +101,18 @@ export default function ArtifactPage() {
           <div className="stack">
             <div className="row between">
               <div className="row" style={{ minWidth: 0, maxWidth: '100%' }}>
-                <select
+                <Select
                   style={{ width: 'auto', maxWidth: '100%' }}
                   value={version?.version}
                   disabled={editing}
-                  onChange={(e) => setSelected(Number(e.target.value))}
-                >
-                  {versions.map((v) => (
-                    <option key={v.version} value={v.version}>
-                      Version {v.version}
-                      {v.version === latest?.version ? ' (latest)' : ''} · {dateTime(v.createdAt)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelected}
+                  aria-label="Version"
+                  options={versions.map((v) => ({
+                    value: v.version,
+                    label: `Version ${v.version}${v.version === latest?.version ? ' (latest)' : ''}`,
+                    hint: dateTime(v.createdAt)
+                  }))}
+                />
               </div>
               {!editing && (
                 <button
