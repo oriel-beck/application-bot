@@ -15,11 +15,12 @@ const schema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().default(3001),
   HOST: z.string().default('0.0.0.0'),
-  /** Origin the browser uses (the Vercel site, or the VPS domain later). Cookies, the OAuth callback and CSRF checks depend on it. */
+  /** Origin the browser uses (https://bdfd-ai.duckdns.org). Cookies, the OAuth callback and CSRF checks depend on it. */
   PUBLIC_URL: z.url(),
   /**
-   * Shared secret the frontend's proxy sends in `x-bdfd-proxy-secret`, so only it can reach the
-   * API. Required in production.
+   * Optional: if set, every request (but `/api/health`) must carry it in `x-bdfd-proxy-secret`.
+   * Only for a frontend hosted elsewhere that proxies `/api`; not needed behind the VPS's Caddy,
+   * which serves the site and the API on one origin.
    */
   PROXY_SECRET: z.string().min(32).optional(),
 
@@ -72,9 +73,6 @@ export type Config = z.infer<typeof schema> & { publicOrigin: string; secureCook
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.parse(env);
-  if (parsed.NODE_ENV === 'production' && !parsed.PROXY_SECRET) {
-    throw new Error('PROXY_SECRET is required in production');
-  }
   const url = new URL(parsed.PUBLIC_URL);
   return { ...parsed, publicOrigin: url.origin, secureCookies: url.protocol === 'https:' };
 }

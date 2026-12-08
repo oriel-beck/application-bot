@@ -143,7 +143,7 @@ export const adminRoutes =
 
     /** The server's roles, for pickers. */
     app.get('/api/admin/guild/roles', async (request) => {
-      requireScope(request, 'access.roles', 'admins.manage');
+      requireScope(request, 'access.roles', 'admins.grant');
       return { roles: await deps.discord.guildRoles(config.GUILD_ID) };
     });
 
@@ -384,7 +384,7 @@ export const adminRoutes =
     // --- Admins -------------------------------------------------------------------------------
 
     app.get('/api/admin/admins', async (request) => {
-      requireScope(request, 'admins.manage');
+      requireScope(request, 'admins.grant');
       const grants = await db.select().from(adminGrants).orderBy(adminGrants.subjectType, adminGrants.updatedAt);
       const userIds = grants.filter((g) => g.subjectType === 'user').map((g) => g.subjectId);
       const names = userIds.length
@@ -406,7 +406,7 @@ export const adminRoutes =
 
     /** Set a user's or role's scopes (an empty list removes the grant). */
     app.put<{ Params: { type: string; id: string } }>('/api/admin/admins/:type/:id', async (request) => {
-      const actorScopes = requireScope(request, 'admins.manage');
+      const actorScopes = requireScope(request, 'admins.grant');
       const actor = currentUser(request).id;
       const subjectType = parse(z.enum(['user', 'role']), request.params.type);
       const subjectId = parse(snowflake, request.params.id);
@@ -421,11 +421,21 @@ export const adminRoutes =
       const [existing] = await db.select().from(adminGrants).where(key);
       const before = existing?.scopes ?? [];
       const after = [...new Set(scopes)];
-      const forbidden = forbiddenScopeChanges(actorScopes, before, after);
+      const forbidden = forbiddenScopeChanges(
+        actorScopes,
+        before,
+        after,
+        currentUser(request).id.toString() === config.OWNER
+      );
       if (forbidden.length) {
-        throw new HttpError(403, 'missing_scope', 'You can only grant or revoke scopes you have.', {
-          scopes: forbidden
-        });
+        throw new HttpError(
+          403,
+          'missing_scope',
+          'You can only grant or revoke scopes you have, and only the owner can grant admins.grant.',
+          {
+            scopes: forbidden
+          }
+        );
       }
       if (after.length) {
         await db
@@ -444,7 +454,7 @@ export const adminRoutes =
     });
 
     app.get('/api/admin/audit', async (request) => {
-      requireScope(request, 'admins.manage');
+      requireScope(request, 'audit.view');
       const query = parse(
         z.object({ before: z.coerce.date().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }),
         request.query

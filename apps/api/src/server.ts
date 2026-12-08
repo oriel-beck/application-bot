@@ -44,7 +44,7 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   const { config } = deps;
   const app = Fastify({
     logger: { level: config.NODE_ENV === 'production' ? 'info' : 'debug' },
-    // The frontend proxy (Vercel, or the VPS's Caddy later) sits in front.
+    // The VPS's edge Caddy sits in front.
     trustProxy: true,
     bodyLimit: 256 * 1024
   });

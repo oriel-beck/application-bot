@@ -7,7 +7,8 @@ export const SCOPES = {
   'access.roles': 'Allowed and blocked roles, role limits and the default limit',
   'access.accounts': 'Account status (allowed, blocked, restricted), limit overrides, usage resets',
   'accounts.premium': 'Premium status of accounts',
-  'admins.manage': 'Grant and revoke admin scopes (only scopes they hold), and read the audit log'
+  'audit.view': 'Read the audit log of admin changes',
+  'admins.grant': 'See admin grants, and grant or revoke scopes they hold (never this one: only the owner can)'
 } as const;
 
 export type Scope = keyof typeof SCOPES;
@@ -41,12 +42,21 @@ export function resolveScopes(
   return ALL_SCOPES.filter((scope) => held.has(scope));
 }
 
+/** Only the bot owner may grant or revoke this scope. */
+export const OWNER_ONLY_SCOPES: Scope[] = ['admins.grant'];
+
 /**
- * A grant change an admin may make: they can only add or remove scopes they hold themselves,
- * so `admins.manage` can't be used to gain more power. Returns the scopes they lack, if any.
+ * The scope changes an admin may not make in a grant: scopes they don't hold themselves, and
+ * `admins.grant` unless they are the owner. Granting is never a way to gain more power.
  */
-export function forbiddenScopeChanges(actorScopes: Scope[], before: string[], after: string[]): string[] {
+export function forbiddenScopeChanges(
+  actorScopes: Scope[],
+  before: string[],
+  after: string[],
+  isOwner: boolean
+): string[] {
+  if (isOwner) return [];
   const held = new Set<string>(actorScopes);
   const changed = [...before.filter((s) => !after.includes(s)), ...after.filter((s) => !before.includes(s))];
-  return [...new Set(changed.filter((scope) => !held.has(scope)))];
+  return [...new Set(changed.filter((scope) => !held.has(scope) || (OWNER_ONLY_SCOPES as string[]).includes(scope)))];
 }

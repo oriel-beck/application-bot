@@ -2,7 +2,7 @@
 
 HTTP API of the BDFD AI website: a ChatGPT/Claude-style chat on top of the bot's BDFD AI (`packages/bdfd-core`). Fastify, Drizzle (Postgres), Redis, OpenRouter.
 
-The frontend (`apps/web`, Next.js) runs on Vercel and forwards `/api/*` here with a shared secret. The API runs on the VPS next to the bot and uses the bot's Postgres, Redis and Chroma.
+Everything runs on the VPS at **https://bdfd-ai.duckdns.org**: the edge Caddy sends `/api/*` to this API and everything else to the frontend (`apps/web`, Next.js), so both share one origin. The API runs on the VPS next to the bot and uses the bot's Postgres, Redis and Chroma.
 
 ## Who can use it
 
@@ -21,7 +21,7 @@ The frontend (`apps/web`, Next.js) runs on Vercel and forwards `/api/*` here wit
 
 ## Admin pages (`/api/admin/*`, `src/routes/admin.ts`)
 
-Admins hold **scopes** (`src/scopes.ts`), granted to a Discord user or a role of the BDFD server (`web.admin_grants`). An admin with `admins.manage` can only grant or revoke scopes they hold; the owner's access and scopes can't be changed. Admins see usage and rules, never other users' chats or saved code. Every change goes to `web.audit_log`.
+Admins hold **scopes** (`src/scopes.ts`), granted to a Discord user or a role of the BDFD server (`web.admin_grants`). Granting needs `admins.grant`, and even then an admin can only grant or revoke scopes they hold themselves. **Only the owner can grant or revoke `admins.grant`.** The owner's access and scopes can't be changed. Admins see usage and rules, never other users' chats or saved code. Every change goes to `web.audit_log`.
 
 | Scope                  | Lets them                                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -32,7 +32,8 @@ Admins hold **scopes** (`src/scopes.ts`), granted to a Discord user or a role of
 | `access.roles`         | Allowed/blocked roles, role limits and the default limit                                                                                               |
 | `access.accounts`      | Account status (allowed/blocked/restricted + reason), limit overrides (replace the role limits, even lower), resetting an account's usage windows      |
 | `accounts.premium`     | Premium on/off with an optional end date: premium models plus at least the premium limits                                                              |
-| `admins.manage`        | Grants and the audit log                                                                                                                               |
+| `audit.view`           | The audit log                                                                                                                                          |
+| `admins.grant`         | See grants; grant or revoke scopes they hold (never `admins.grant` itself)                                                                             |
 
 Settings (`web.settings`, `src/settings.ts`) default to the environment until changed; `DELETE /api/admin/settings/:key` goes back to it.
 
@@ -42,13 +43,13 @@ Settings (`web.settings`, `src/settings.ts`) default to the environment until ch
 | `GET /api/admin/overview`                                                                                                                        | `usage.view`                                          |
 | `GET /api/admin/settings`; `PUT`/`DELETE /api/admin/settings/{maintenance,models,limits}`                                                        | any to read; the setting's scope to change            |
 | `GET /api/admin/models?q=`                                                                                                                       | `settings.models`                                     |
-| `GET /api/admin/guild/roles`                                                                                                                     | `access.roles` or `admins.manage`                     |
+| `GET /api/admin/guild/roles`                                                                                                                     | `access.roles` or `admins.grant`                      |
 | `GET /api/admin/access/roles`; `PUT`/`DELETE /api/admin/access/roles/:role` (`{ mode }`); `PUT`/`DELETE /api/admin/access/limits/:role\|default` | `access.roles`                                        |
 | `GET /api/admin/accounts?q=&filter=&offset=`; `GET /api/admin/accounts/:id`                                                                      | `usage.view`, `access.accounts` or `accounts.premium` |
 | `PUT /api/admin/accounts/:id/status` (`{ status, reason }`), `PUT`/`DELETE .../limits`, `POST .../reset-usage`                                   | `access.accounts`                                     |
 | `PUT /api/admin/accounts/:id/premium` (`{ premium, until? }`)                                                                                    | `accounts.premium`                                    |
-| `GET /api/admin/admins`; `PUT /api/admin/admins/{user,role}/:id` (`{ scopes }`, empty = remove)                                                  | `admins.manage`                                       |
-| `GET /api/admin/audit?before=&limit=`                                                                                                            | `admins.manage`                                       |
+| `GET /api/admin/admins`; `PUT /api/admin/admins/{user,role}/:id` (`{ scopes }`, empty = remove)                                                  | `admins.grant`                                        |
+| `GET /api/admin/audit?before=&limit=`                                                                                                            | `audit.view`                                          |
 
 ## Models
 
@@ -64,7 +65,7 @@ All JSON. Errors: `{ error: <code>, message }` (+ details). Every route except `
 
 | Route                                 | What                                                                                                                                                                                                        |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                     | `{ ok, rag }` (no proxy secret needed)                                                                                                                                                                      |
+| `GET /api/health`                     | `{ ok, rag }` (never needs the proxy secret)                                                                                                                                                                |
 | `GET /api/auth/login`                 | Redirect to Discord                                                                                                                                                                                         |
 | `GET /api/auth/callback`              | Sign in; redirects to `/` or `/?login_error=<reason>` (`not_member`, `blocked_user`, `blocked_role`, `no_allowed_role`, `state`, `discord`, `cancelled`)                                                    |
 | `POST /api/auth/logout`               |                                                                                                                                                                                                             |
@@ -89,7 +90,7 @@ All JSON. Errors: `{ error: <code>, message }` (+ details). Every route except `
 
 ## Security
 
-- `PROXY_SECRET` (required in production): every request except `/api/health` must carry it in `x-bdfd-proxy-secret`, so only the frontend's proxy reaches the API.
+- `PROXY_SECRET` (optional, unused on the VPS): if set, every request except `/api/health` must carry it in `x-bdfd-proxy-secret`. Only for a frontend hosted elsewhere that proxies `/api`.
 - CSRF: only JSON bodies are accepted (no `text/plain`, forms) and a state-changing request with an `Origin` other than `PUBLIC_URL` is refused; the cookie is SameSite=Lax.
 
 ## Alerts (ntfy)
