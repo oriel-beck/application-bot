@@ -104,6 +104,26 @@ Files marked **core** are in `packages/bdfd-core/src/ai/` (imported as `@applica
 
 `settings.ai_enabled` (boolean, default `false`) — toggled via `/ai-toggle`.
 
+## Core API for the web chat (`packages/bdfd-core`)
+
+The web chat (planned `apps/api`) uses the same `RagService` as the bot, configured differently:
+
+- **`new RagService({ client, model, maxTokens, dataDir })`** — `client` is any OpenAI-compatible client used for chat **and** embeddings. The web API passes an OpenRouter client (`baseURL: https://openrouter.ai/api/v1`): OpenRouter serves `text-embedding-3-small` too, so one key covers both. Without options the bot's behaviour is unchanged: `OPENAI_API_KEY`, `gpt-4o-mini`, 1024 tokens.
+- **Mode `chat`** — web prompt: GitHub-flavored markdown, mentions that code blocks can be checked/run/saved, no Discord wording; the assistant rules are shared with mode `assistant`. The bot's `assistant` and `wiki` prompts are byte-for-byte unchanged.
+- **Per-answer options** on `query()`: `model`, `maxTokens`, `signal` (abort), and `onEvent` to stream. Events: `status` (`searching` / `checking` / `repairing`), `text` deltas, and `reset` (drop the text so far: it was a preamble to tool calls, or an answer sent back for repair). Without `onEvent` nothing is streamed (the bot's path).
+- **Usage:** every answer returns `usage` (`calls`, prompt/completion tokens, `cost` in USD from OpenRouter's `usage.cost`, and `repairCost`, the part spent on repairs). A failed `query()` attaches the same object to the error: read it with `usageOf(err)`.
+- **`sourceLinks`** — the related wiki pages as `{ title, url }` (the bot still uses the formatted `sources`).
+- **Reasoning models:** when streaming, `reasoning_details` are rebuilt from the deltas (`ReasoningDetails`) and sent back with tool-call turns. Without them Anthropic models (via OpenRouter) can end a turn with no text. The forced final call keeps the tool definitions with `tool_choice: 'none'` for the same reason.
+
+**Model eval** (`packages/bdfd-core/src/scripts/eval-models.ts`): runs questions through the full answer loop for several OpenRouter models and writes `report.md` (pass rate = code passed validation, repairs, cost, time, and every answer to review) and `results.json`. Run after `yarn build`, with `OPENROUTER_API_KEY` and `CHROMA_URL`:
+
+```sh
+node packages/bdfd-core/dist/scripts/eval-models.js --questions eval/questions.json \
+  --models openai/gpt-4o-mini,anthropic/claude-haiku-5.5 --out eval/report
+```
+
+`eval/` is gitignored: the questions come from `ai_failed_requests` (real users' messages) and must not be committed.
+
 ## Ingestion / env
 
 - **Owner `/reingest`** (`commands/reingest.ts` → `src/lib/bdfd-ai/reingest.ts`) runs the whole ingest inside the bot, then refreshes its caches with no restart: writes `json/bdscript-functions.json` (temp file + rename) and calls `RagService.reload()`, which re-fetches the Chroma collection handle (its id changes on every ingest), rebuilds the `/search wiki` page index and swaps in the new function index (used by `/check-code`, `/simulate` and the AI checks). Fields are replaced together only after everything loaded; on failure the bot keeps the old data. Private reply with progress every 5 s and a summary (chunk counts, functions added/removed). One run at a time per process (`ReingestBusyError`).

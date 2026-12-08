@@ -49,7 +49,10 @@ export interface RagReloadResult {
   ready: boolean;
 }
 
-const CHAT_MODEL = 'gpt-4o-mini';
+/** Chat model when neither the constructor nor the query names one (the bot's model). */
+export const DEFAULT_CHAT_MODEL = 'gpt-4o-mini';
+/** Output token cap per model call when not overridden. */
+export const DEFAULT_MAX_TOKENS = 1024;
 const INITIAL_TOP_K = 6;
 /** Related wiki pages linked under every answer. */
 const MAX_CITED_PAGES = 8;
@@ -79,26 +82,58 @@ If a function is not found, do not use it. If docs are insufficient after search
 
 Context chunks (<wiki_context>, <relevant_functions>, etc.) use plain triple-backtick fences for real BDScript when quoting the wiki. "[Discord UI preview omitted" lines in that context are not code — this is about reading retrieved context, separate from your own output format below.
 
-**Output format:** answer in Discord markdown. Put every piece of BDScript in its own triple-backtick code block.
+**Output format:** answer in {{MARKDOWN}}. Put every piece of BDScript in its own triple-backtick code block.
 **Hard rule:** before your final answer, call **check_bdscript_code** with every code block you will include (several at once is fine). If it reports problems, fix the code and check again — only reply once it finds none. Show the code exactly as you checked it. Answers whose code fails these checks are rejected.
 
-Your reply will be shown in a Discord embed (markdown supported).
-Do not add a sources list — links to the wiki pages you were given are appended automatically.`;
+{{DISPLAY}}`;
+
+/** Where the answer is shown: the bot's Discord replies, or the web chat. */
+type Platform = 'discord' | 'web';
+
+const PLATFORM_FORMAT: Record<Platform, { markdown: string; display: string }> = {
+  discord: {
+    markdown: 'Discord markdown',
+    display:
+      'Your reply will be shown in a Discord embed (markdown supported).\n' +
+      'Do not add a sources list — links to the wiki pages you were given are appended automatically.'
+  },
+  web: {
+    markdown: 'GitHub-flavored markdown',
+    display:
+      'Your reply is shown in a web chat that renders markdown; the user can check, run and save each code block.\n' +
+      'Do not add a sources list — links to the wiki pages you were given are shown under your answer automatically.'
+  }
+};
+
+function basePrompt(platform: Platform): string {
+  const format = PLATFORM_FORMAT[platform];
+  return BASE_PROMPT.replace('{{MARKDOWN}}', format.markdown).replace('{{DISPLAY}}', format.display);
+}
 
 /**
  * `assistant`: `/ai`, mentions and replies in AI channels — writing and debugging the user's commands.
  * `wiki`: `/search ai` — explaining what the wiki documents.
  */
-export type RagMode = 'assistant' | 'wiki';
+export type RagMode = 'assistant' | 'wiki' | 'chat';
 
-const MODE_PROMPTS: Record<RagMode, string> = {
-  assistant: `**Mode: assistant (/ai, mentions and replies).** Help the user write and debug BDScript commands.
-- When the user shares code, find the actual problem, explain it in a sentence or two, and show the corrected code.
+/** `chat` is the web chat; the other modes answer on Discord. */
+const MODE_PLATFORM: Record<RagMode, Platform> = { assistant: 'discord', wiki: 'discord', chat: 'web' };
+
+/** How to help with commands: shared by the Discord assistant and the web chat. */
+const ASSISTANT_RULES = `- When the user shares code, find the actual problem, explain it in a sentence or two, and show the corrected code.
 - When they ask whether code will work or why it misbehaves, answer that question first. Walk through the code for each case they care about and say which branch runs — in an \`$if\`/\`$elseif\` chain the first matching condition wins, so a later branch never runs if an earlier condition also matches its case; put the more specific check first.
 - check_bdscript_code only proves the syntax is valid, not that the logic is right. The user never sees your tool calls or their results: never give "it passed the check" as your answer or mention the tool — explain what was wrong in the code they sent.
 - When they ask how to build something, give code they can paste, with a short note on how it works.
-- Be concise and practical.
+- Be concise and practical.`;
+
+const MODE_PROMPTS: Record<RagMode, string> = {
+  assistant: `**Mode: assistant (/ai, mentions and replies).** Help the user write and debug BDScript commands.
+${ASSISTANT_RULES}
 - If the user says their code is too large to paste, tell them to send a pastebin raw link or a .txt file URL in a reply to you or a message that mentions you.`,
+
+  chat: `**Mode: chat (web).** Help the user write and debug BDScript commands. This is an ongoing conversation: earlier turns are included, so build on them instead of repeating yourself.
+${ASSISTANT_RULES}
+- Long code can be pasted directly, or shared as a pastebin raw link or a GitHub gist link.`,
 
   wiki: `**Mode: wiki guide (/search ai).** The user searched the BDFD wiki with a question. Act as a guide to the wiki, not a code debugger: explain what the wiki says, accurately and in plain language.
 
@@ -121,15 +156,136 @@ const MODE_PROMPTS: Record<RagMode, string> = {
 - If the user pasted their own code to fix, answer what the wiki says about the functions involved and suggest /ai for debugging the whole command.`
 };
 
+export interface RagServiceOptions {
+  /**
+   * OpenAI-compatible client for chat and embeddings (e.g. OpenRouter's endpoint). Default: an
+   * OpenAI client from `OPENAI_API_KEY`. It must serve `WIKI_EMBEDDING_MODEL`, or wiki search breaks.
+   */
+  client?: OpenAI;
+  /** Default chat model (default `DEFAULT_CHAT_MODEL`). */
+  model?: string;
+  /** Default output token cap per model call (default `DEFAULT_MAX_TOKENS`). */
+  maxTokens?: number;
+  /** Directory holding `json/bdscript-functions.json` (default: the working directory). */
+  dataDir?: string;
+}
+
+/** Progress of one answer, for streaming UIs. */
+export type RagEvent =
+  /** What the answer loop is doing (searching the wiki, checking code, repairing code). */
+  | { type: 'status'; status: 'searching' | 'checking' | 'repairing' }
+  /** Answer text as the model writes it. */
+  | { type: 'text'; delta: string }
+  /** Drop the text streamed so far: it was a preamble to tool calls, or an answer sent back for repair. */
+  | { type: 'reset' };
+
 export interface RagQueryOptions {
   /** Which mode prompt goes on top of the base prompt (default `assistant`). */
   mode?: RagMode;
+  /** Chat model for this answer (default: the service's model). */
+  model?: string;
+  /** Output token cap per model call for this answer. */
+  maxTokens?: number;
+  /** Stream the answer: called with each event. Without it, model calls aren't streamed. */
+  onEvent?: (event: RagEvent) => void;
+  /** Stops the answer (model calls in flight are cancelled); the query rejects with the abort reason. */
+  signal?: AbortSignal;
+}
+
+/** Tokens and cost of the model calls behind one answer. */
+export interface RagUsage {
+  /** Model calls made. */
+  calls: number;
+  promptTokens: number;
+  completionTokens: number;
+  /** USD, as reported by the provider (OpenRouter reports it; OpenAI doesn't, so it stays 0). */
+  cost: number;
+  /** The part of `cost` spent on repairing answers that failed validation. */
+  repairCost: number;
+}
+
+export interface RagSource {
+  title: string;
+  url: string;
 }
 
 export interface RagAnswer {
   answer: string;
   /** Formatted "Related wiki pages" block to show after the answer; empty if no page could be linked. */
   sources: string;
+  /** The same pages as `sources`, for UIs that render them themselves. */
+  sourceLinks: RagSource[];
+  usage: RagUsage;
+}
+
+/** Per-answer settings and accounting, threaded through the answer loop. */
+interface AnswerRun {
+  model: string;
+  maxTokens: number;
+  usage: RagUsage;
+  /** Model calls made while repairing count towards `usage.repairCost`. */
+  repairing: boolean;
+  onEvent?: (event: RagEvent) => void;
+  signal?: AbortSignal;
+}
+
+type ChatMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam;
+type CompletionMessage = OpenAI.Chat.Completions.ChatCompletionMessage;
+
+/**
+ * Rebuilds OpenRouter's `reasoning_details` from streamed deltas: items are keyed by `index`, their
+ * `text`/`summary` arrive in pieces, and other fields (type, format, signature, data, id) arrive whole.
+ */
+export class ReasoningDetails {
+  private readonly items = new Map<number, Record<string, unknown>>();
+
+  add(parts: unknown): void {
+    if (!Array.isArray(parts)) return;
+    for (const part of parts) {
+      if (!part || typeof part !== 'object') continue;
+      const fields = part as Record<string, unknown>;
+      const index = typeof fields.index === 'number' ? fields.index : 0;
+      const item = this.items.get(index) ?? {};
+      for (const [key, value] of Object.entries(fields)) {
+        if (value === undefined || value === null) continue;
+        if ((key === 'text' || key === 'summary') && typeof value === 'string' && typeof item[key] === 'string') {
+          item[key] += value;
+        } else {
+          item[key] = value;
+        }
+      }
+      this.items.set(index, item);
+    }
+  }
+
+  get size(): number {
+    return this.items.size;
+  }
+
+  toArray(): Record<string, unknown>[] {
+    return [...this.items.entries()].sort(([a], [b]) => a - b).map(([, item]) => item);
+  }
+}
+
+/** Usage of the model calls behind a failed `query()` (zero if it failed before calling a model). */
+export function usageOf(err: unknown): RagUsage {
+  const usage = err && typeof err === 'object' ? (err as { usage?: RagUsage }).usage : undefined;
+  return usage ?? emptyUsage();
+}
+
+export function emptyUsage(): RagUsage {
+  return { calls: 0, promptTokens: 0, completionTokens: 0, cost: 0, repairCost: 0 };
+}
+
+/** Add one model call's usage. `cost` is OpenRouter's extension to the OpenAI usage object. */
+function addUsage(run: AnswerRun, usage: (OpenAI.Completions.CompletionUsage & { cost?: number }) | undefined) {
+  run.usage.calls++;
+  if (!usage) return;
+  run.usage.promptTokens += usage.prompt_tokens ?? 0;
+  run.usage.completionTokens += usage.completion_tokens ?? 0;
+  const cost = typeof usage.cost === 'number' && Number.isFinite(usage.cost) ? usage.cost : 0;
+  run.usage.cost += cost;
+  if (run.repairing) run.usage.repairCost += cost;
 }
 
 /** Retrieved context plus the mode's full system prompt; the system message is rebuilt from it as chunks grow. */
@@ -141,6 +297,7 @@ interface RagContext {
 }
 
 export class RagService {
+  private readonly options: RagServiceOptions;
   private openai: OpenAI | null = null;
   private chroma: ChromaClient | null = null;
   private collection: Collection | null = null;
@@ -149,12 +306,18 @@ export class RagService {
   private wikiIndexLoadedAt = 0;
   private ready = false;
 
+  constructor(options: RagServiceOptions = {}) {
+    this.options = options;
+  }
+
   async init(): Promise<void> {
     // Loaded before the OpenAI/Chroma checks: `/check-code` only needs the index, not the AI.
-    this.functionIndex = await ensureFunctionIndex();
+    this.functionIndex = await ensureFunctionIndex(this.options.dataDir);
 
     const apiKey = process.env.OPENAI_API_KEY;
-    if (apiKey) {
+    if (this.options.client) {
+      this.openai = this.options.client;
+    } else if (apiKey) {
       this.openai = new OpenAI({ apiKey });
     } else {
       console.warn('[bdfd-ai] OPENAI_API_KEY is not set; AI support is disabled.');
@@ -190,7 +353,7 @@ export class RagService {
   async reload(functionIndex?: BdscriptFunctionIndex): Promise<RagReloadResult> {
     if (!this.chroma) throw new Error('RagService.init() has not run');
 
-    const nextFunctionIndex = functionIndex ?? (await ensureFunctionIndex());
+    const nextFunctionIndex = functionIndex ?? (await ensureFunctionIndex(this.options.dataDir));
     const collection = await this.chroma.getOrCreateCollection({
       name: WIKI_COLLECTION,
       // We always supply precomputed embeddings ourselves (search/upsert); explicit `null`
@@ -262,8 +425,14 @@ export class RagService {
   }
 
   /** Markdown list of the wiki pages behind the retrieved chunks, in retrieval order. */
-  private formatWikiSources(wikiChunks: Set<string>): string {
-    const lines: string[] = [];
+  private formatWikiSources(links: RagSource[]): string {
+    const lines = links.map(({ title, url }) => `- [${title}](${url})`);
+    return lines.length ? `\n\n**Related wiki pages**\n${lines.join('\n')}` : '';
+  }
+
+  /** The wiki pages behind the retrieved chunks, in retrieval order. */
+  private wikiSourceLinks(wikiChunks: Set<string>): RagSource[] {
+    const links: RagSource[] = [];
     const seen = new Set<string>();
     for (const chunk of wikiChunks) {
       const located = this.wikiIndex.locate(chunk);
@@ -273,10 +442,10 @@ export class RagService {
       const { page, sectionIndex } = located;
       const section = page.sections[sectionIndex];
       const label = section && section.heading !== 'Introduction' ? `${page.title} › ${section.heading}` : page.title;
-      lines.push(`- [${label}](${url})`);
-      if (lines.length === MAX_CITED_PAGES) break;
+      links.push({ title: label, url });
+      if (links.length === MAX_CITED_PAGES) break;
     }
-    return lines.length ? `\n\n**Related wiki pages**\n${lines.join('\n')}` : '';
+    return links;
   }
 
   get isReady(): boolean {
@@ -296,7 +465,8 @@ export class RagService {
     return `${systemPrompt}\n\n<bdfd_basics>\n${BDFD_BASICS}\n</bdfd_basics>\n\n<relevant_functions>\n${formatWikiChunks(apiFunctionChunks)}\n</relevant_functions>${callbacksSection}\n\n<wiki_context>\n${formatWikiChunks(wikiChunks)}\n</wiki_context>`;
   }
 
-  private async runTool(name: string, argsJson: string, wikiChunks: Set<string>): Promise<string> {
+  private async runTool(name: string, argsJson: string, wikiChunks: Set<string>, run?: AnswerRun): Promise<string> {
+    run?.onEvent?.({ type: 'status', status: name === 'search_wiki' ? 'searching' : 'checking' });
     if (!this.openai || !this.collection) {
       return 'Error: RAG service not ready';
     }
@@ -351,16 +521,104 @@ export class RagService {
   /** Tool rounds a repair gets (enough to re-check the fixed code and answer). */
   private static readonly REPAIR_TOOL_ROUNDS = 3;
 
+  private newRun(options: RagQueryOptions = {}): AnswerRun {
+    return {
+      model: options.model ?? this.options.model ?? DEFAULT_CHAT_MODEL,
+      maxTokens: options.maxTokens ?? this.options.maxTokens ?? DEFAULT_MAX_TOKENS,
+      usage: emptyUsage(),
+      repairing: false,
+      onEvent: options.onEvent,
+      signal: options.signal
+    };
+  }
+
+  /**
+   * One model call. Streams when the run has `onEvent` (text deltas are emitted as they arrive
+   * and tool calls are assembled from their fragments); otherwise a plain request.
+   *
+   * `toolChoice: 'none'` still sends the tool definitions: some providers (e.g. Anthropic through
+   * OpenRouter) return an empty answer when the history holds tool calls but no tools are declared.
+   */
+  private async complete(
+    messages: ChatMessage[],
+    run: AnswerRun,
+    toolChoice: 'auto' | 'none'
+  ): Promise<CompletionMessage> {
+    if (!this.openai) throw new Error('RAG service not ready');
+
+    const params = {
+      model: run.model,
+      messages,
+      tools: WIKI_AGENT_TOOLS,
+      tool_choice: toolChoice,
+      max_tokens: run.maxTokens,
+      temperature: 0
+    };
+
+    if (!run.onEvent) {
+      const completion = await this.openai.chat.completions.create(params, { signal: run.signal });
+      addUsage(run, completion.usage);
+      const message = completion.choices[0]?.message;
+      return message ?? { role: 'assistant', content: null, refusal: null };
+    }
+
+    const stream = await this.openai.chat.completions.create(
+      { ...params, stream: true, stream_options: { include_usage: true } },
+      { signal: run.signal }
+    );
+    let content = '';
+    let usage: OpenAI.Completions.CompletionUsage | undefined;
+    const toolCalls: { id: string; name: string; arguments: string }[] = [];
+    const reasoning = new ReasoningDetails();
+    for await (const chunk of stream) {
+      if (chunk.usage) usage = chunk.usage;
+      const delta = chunk.choices[0]?.delta;
+      if (!delta) continue;
+      if (delta.content) {
+        content += delta.content;
+        run.onEvent({ type: 'text', delta: delta.content });
+      }
+      for (const part of delta.tool_calls ?? []) {
+        const call = (toolCalls[part.index] ??= { id: '', name: '', arguments: '' });
+        if (part.id) call.id = part.id;
+        if (part.function?.name) call.name += part.function.name;
+        if (part.function?.arguments) call.arguments += part.function.arguments;
+      }
+      reasoning.add((delta as { reasoning_details?: unknown }).reasoning_details);
+    }
+    addUsage(run, usage);
+
+    const calls = toolCalls.filter(Boolean);
+    return {
+      role: 'assistant',
+      content: content || null,
+      refusal: null,
+      // Sent back with the next request: Anthropic (via OpenRouter) needs its reasoning with tool calls,
+      // and without it can end the turn with no answer.
+      ...(reasoning.size ? { reasoning_details: reasoning.toArray() } : {}),
+      ...(calls.length
+        ? {
+            tool_calls: calls.map((call, i) => ({
+              id: call.id || `call_${i}`,
+              type: 'function' as const,
+              function: { name: call.name, arguments: call.arguments }
+            }))
+          }
+        : {})
+    };
+  }
+
   /**
    * The model checks its own code with `check_bdscript_code` before answering; this backstop runs
    * the same checks on the code blocks of the final answer and sends anything it still finds back
    * for a fix. After the last retry it throws `BdscriptValidationError` instead of sending broken code.
    */
   private async completeWithTools(
-    messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
-    context: RagContext
+    messages: ChatMessage[],
+    context: RagContext,
+    run: AnswerRun = this.newRun()
   ): Promise<string> {
-    let answer = await this.runToolLoop(messages, context, MAX_TOOL_ROUNDS);
+    let answer = await this.runToolLoop(messages, context, MAX_TOOL_ROUNDS, run);
     const attempts: RejectedAttempt[] = [];
 
     for (let attempt = 0; attempt <= RagService.MAX_VALIDATION_RETRIES; attempt++) {
@@ -391,6 +649,9 @@ export class RagService {
         throw new BdscriptValidationError(invalidNames, misusedCallbacks, arityIssues, earlyClosed, attempts);
       }
 
+      run.repairing = true;
+      run.onEvent?.({ type: 'reset' });
+      run.onEvent?.({ type: 'status', status: 'repairing' });
       messages.push(
         { role: 'assistant', content: answer },
         {
@@ -400,7 +661,7 @@ export class RagService {
             '\n\nCheck the corrected code with check_bdscript_code before replying.'
         }
       );
-      answer = await this.runToolLoop(messages, context, RagService.REPAIR_TOOL_ROUNDS);
+      answer = await this.runToolLoop(messages, context, RagService.REPAIR_TOOL_ROUNDS, run);
     }
 
     // Unreachable — the loop always returns or throws on its last iteration.
@@ -409,33 +670,24 @@ export class RagService {
 
   /** Let the model call tools for up to `maxRounds`, then return its markdown answer. */
   private async runToolLoop(
-    messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+    messages: ChatMessage[],
     context: RagContext,
-    maxRounds: number
+    maxRounds: number,
+    run: AnswerRun
   ): Promise<string> {
     if (!this.openai) {
       throw new Error('RAG service not ready');
     }
 
     for (let round = 0; round < maxRounds; round++) {
-      const completion = await this.openai.chat.completions.create({
-        model: CHAT_MODEL,
-        messages,
-        tools: WIKI_AGENT_TOOLS,
-        tool_choice: 'auto',
-        max_tokens: 1024,
-        temperature: 0
-      });
-
-      const choice = completion.choices[0]?.message;
-      if (!choice) {
-        return 'I could not generate a response.';
-      }
+      const choice = await this.complete(messages, run, 'auto');
 
       if (!choice.tool_calls?.length) {
         return choice.content?.trim() || 'I could not generate a response.';
       }
 
+      // Text written alongside tool calls is a preamble ("let me check…"), not the answer.
+      if (choice.content) run.onEvent?.({ type: 'reset' });
       messages.push(choice);
 
       for (const call of choice.tool_calls) {
@@ -443,7 +695,7 @@ export class RagService {
         // should never occur here — narrow for the type, and skip defensively if it ever does.
         if (call.type !== 'function') continue;
 
-        const result = await this.runTool(call.function.name, call.function.arguments, context.wikiChunks);
+        const result = await this.runTool(call.function.name, call.function.arguments, context.wikiChunks, run);
         messages.push({
           role: 'tool',
           tool_call_id: call.id,
@@ -457,9 +709,8 @@ export class RagService {
       };
     }
 
-    const final = await this.openai.chat.completions.create({
-      model: CHAT_MODEL,
-      messages: [
+    const final = await this.complete(
+      [
         ...messages,
         {
           role: 'user',
@@ -467,17 +718,21 @@ export class RagService {
             'Provide your final answer now. Use only $functions from relevant_functions or wiki_context for reply code, and only code you have checked. Callbacks from relevant_callbacks are triggers only — never put them in reply-code blocks. Invalid code will be rejected.'
         }
       ],
-      max_tokens: 1024,
-      temperature: 0
-    });
+      run,
+      'none'
+    );
 
-    return final.choices[0]?.message?.content?.trim() || 'I could not generate a response.';
+    return final.content?.trim() || 'I could not generate a response.';
   }
 
   async query(userMessage: string, history: ChatTurn[], options: RagQueryOptions = {}): Promise<RagAnswer> {
     if (!this.ready || !this.openai || !this.collection) {
       throw new Error('RAG service not ready');
     }
+
+    const run = this.newRun(options);
+    const mode = options.mode ?? 'assistant';
+    run.onEvent?.({ type: 'status', status: 'searching' });
 
     const urls = extractUrls(userMessage);
     let externalContext: string | undefined;
@@ -505,14 +760,12 @@ export class RagService {
     for (const doc of namedDocs.callbacks) apiCallbackChunks.add(doc);
 
     const context: RagContext = {
-      systemPrompt: `${BASE_PROMPT}\n\n${MODE_PROMPTS[options.mode ?? 'assistant']}`,
+      systemPrompt: `${basePrompt(MODE_PLATFORM[mode])}\n\n${MODE_PROMPTS[mode]}`,
       wikiChunks,
       apiFunctionChunks,
       apiCallbackChunks
     };
-    const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: 'system', content: this.buildSystemContent(context) }
-    ];
+    const messages: ChatMessage[] = [{ role: 'system', content: this.buildSystemContent(context) }];
 
     if (externalContext) {
       messages.push({
@@ -551,7 +804,15 @@ export class RagService {
 
     messages.push({ role: 'user', content: userMessage });
 
-    const answer = await this.completeWithTools(messages, context);
-    return { answer, sources: this.formatWikiSources(wikiChunks) };
+    let answer: string;
+    try {
+      answer = await this.completeWithTools(messages, context, run);
+    } catch (err) {
+      // A failed answer still cost money: callers count it with `usageOf(err)`.
+      if (err && typeof err === 'object') (err as { usage?: RagUsage }).usage = run.usage;
+      throw err;
+    }
+    const sourceLinks = this.wikiSourceLinks(wikiChunks);
+    return { answer, sources: this.formatWikiSources(sourceLinks), sourceLinks, usage: run.usage };
   }
 }

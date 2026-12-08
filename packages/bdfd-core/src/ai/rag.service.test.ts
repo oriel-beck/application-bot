@@ -3,10 +3,17 @@ import type OpenAI from 'openai';
 import type { BdfdApiArgument } from './bdfd-api.js';
 import type { BdscriptFunctionIndex } from './bdscript-function-index.js';
 import { BdscriptValidationError } from './bdscript-validation.js';
-import { RagService } from './rag.service.js';
+import { RagService, ReasoningDetails, type RagEvent } from './rag.service.js';
 
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
-type Reply = { content?: string; toolCalls?: { name: string; args: unknown }[] };
+type Reply = {
+  content?: string;
+  toolCalls?: { name: string; args: unknown }[];
+  /** OpenRouter's usage cost for this call (USD). */
+  cost?: number;
+  /** Streamed `reasoning_details` deltas, sent before the content. */
+  reasoningDeltas?: unknown[][];
+};
 
 const arg = (name: string): BdfdApiArgument => ({ name, type: 'String', required: true });
 const index: BdscriptFunctionIndex = new Map([
@@ -15,31 +22,61 @@ const index: BdscriptFunctionIndex = new Map([
   ['argsCheck', { url: '', file: '', kind: 'function', variants: [[arg('Argument count'), arg('Error message')]] }]
 ]);
 
-/** A RagService whose OpenAI client replays `replies` in order, recording every request. */
+/**
+ * A RagService whose OpenAI client replays `replies` in order, recording every request. With
+ * `stream: true` it streams each reply in small chunks, splitting tool call arguments across chunks
+ * the way the API does.
+ */
 function serviceWith(replies: Reply[]) {
-  const requests: { messages: Message[]; tools: boolean }[] = [];
+  const requests: { messages: Message[]; tools: boolean; stream: boolean }[] = [];
   let n = 0;
+  const toolCalls = (reply: Reply) =>
+    reply.toolCalls?.map((call, i) => ({
+      id: `call_${n}_${i}`,
+      type: 'function',
+      function: { name: call.name, arguments: JSON.stringify(call.args) }
+    }));
+  const usage = (reply: Reply) => ({ prompt_tokens: 100, completion_tokens: 10, total_tokens: 110, cost: reply.cost });
+
+  async function* streamReply(reply: Reply) {
+    for (const parts of reply.reasoningDeltas ?? []) {
+      yield { choices: [{ index: 0, delta: { reasoning_details: parts } }] };
+    }
+    const text = reply.content ?? '';
+    for (let i = 0; i < text.length; i += 7) {
+      yield { choices: [{ index: 0, delta: { content: text.slice(i, i + 7) } }] };
+    }
+    for (const [index, call] of (toolCalls(reply) ?? []).entries()) {
+      const args = call.function.arguments;
+      const half = Math.floor(args.length / 2);
+      yield {
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                { index, id: call.id, function: { name: call.function.name, arguments: args.slice(0, half) } }
+              ]
+            }
+          }
+        ]
+      };
+      yield { choices: [{ index: 0, delta: { tool_calls: [{ index, function: { arguments: args.slice(half) } }] } }] };
+    }
+    yield { choices: [], usage: usage(reply) };
+  }
+
   const openai = {
     chat: {
       completions: {
-        create: async (params: { messages: Message[]; tools?: unknown }) => {
-          requests.push({ messages: structuredClone(params.messages), tools: !!params.tools });
+        create: async (params: { messages: Message[]; tools?: unknown; stream?: boolean }) => {
+          requests.push({ messages: structuredClone(params.messages), tools: !!params.tools, stream: !!params.stream });
           const reply = replies[n++];
           if (!reply) throw new Error('unexpected extra model call');
+          if (params.stream) return streamReply(reply);
           return {
-            choices: [
-              {
-                message: {
-                  role: 'assistant',
-                  content: reply.content ?? null,
-                  tool_calls: reply.toolCalls?.map((call, i) => ({
-                    id: `call_${n}_${i}`,
-                    type: 'function',
-                    function: { name: call.name, arguments: JSON.stringify(call.args) }
-                  }))
-                }
-              }
-            ]
+            choices: [{ message: { role: 'assistant', content: reply.content ?? null, tool_calls: toolCalls(reply) } }],
+            usage: usage(reply)
           };
         }
       }
@@ -51,16 +88,37 @@ function serviceWith(replies: Reply[]) {
   service.collection = {};
   service.functionIndex = index;
   const complete = (service.completeWithTools as (...a: unknown[]) => Promise<string>).bind(service);
-  const run = () =>
-    complete(
-      [
-        { role: 'system', content: 'sys' },
-        { role: 'user', content: 'q' }
-      ],
-      { systemPrompt: 'sys', wikiChunks: new Set(), apiFunctionChunks: new Set(), apiCallbackChunks: new Set() }
-    );
-  return { run, requests };
+  const newRun = (service.newRun as (...a: unknown[]) => { usage: Record<string, number> }).bind(service);
+  const messages = (): Message[] => [
+    { role: 'system', content: 'sys' },
+    { role: 'user', content: 'q' }
+  ];
+  const context = () => ({
+    systemPrompt: 'sys',
+    wikiChunks: new Set(),
+    apiFunctionChunks: new Set(),
+    apiCallbackChunks: new Set()
+  });
+  const run = () => complete(messages(), context());
+  /** Run with streaming on (or off): returns the answer, every event, and the usage totals. */
+  const runStreaming = async (stream = true) => {
+    const events: RagEvent[] = [];
+    const state = newRun(stream ? { onEvent: (event: RagEvent) => events.push(event) } : {});
+    const answer = await complete(messages(), context(), state);
+    return { answer, events, usage: state.usage };
+  };
+  return { run, runStreaming, requests };
 }
+
+/** The text a streaming UI would show: deltas since the last reset. */
+const shownText = (events: RagEvent[]) => {
+  let text = '';
+  for (const event of events) {
+    if (event.type === 'reset') text = '';
+    if (event.type === 'text') text += event.delta;
+  }
+  return text;
+};
 
 const fence = (code: string) => `Here you go:\n\`\`\`\n${code}\n\`\`\``;
 
@@ -109,5 +167,91 @@ describe('RagService answer loop', () => {
     const { run, requests } = serviceWith([broken, broken, broken]);
     await expect(run()).rejects.toBeInstanceOf(BdscriptValidationError);
     expect(requests).toHaveLength(3);
+  });
+});
+
+describe('RagService streaming and usage', () => {
+  it('streams the answer and assembles tool calls split across chunks', async () => {
+    const { runStreaming, requests } = serviceWith([
+      { toolCalls: [{ name: 'check_bdscript_code', args: { codes: [`$nomention\n${FIXED}`] } }], cost: 0.001 },
+      { content: fence(`$nomention\n${FIXED}`), cost: 0.002 }
+    ]);
+
+    const { answer, events, usage } = await runStreaming();
+    expect(answer).toBe(fence(`$nomention\n${FIXED}`));
+    expect(requests.every((r) => r.stream)).toBe(true);
+    // The tool ran with the reassembled arguments.
+    const toolResult = requests[1]!.messages.find((m) => m.role === 'tool');
+    expect(toolResult?.content).toBe('Code 1: no problems found.');
+    expect(events).toContainEqual({ type: 'status', status: 'checking' });
+    expect(shownText(events)).toBe(answer);
+    expect(usage).toEqual({ calls: 2, promptTokens: 200, completionTokens: 20, cost: 0.003, repairCost: 0 });
+  });
+
+  it('resets text written alongside tool calls', async () => {
+    const { runStreaming } = serviceWith([
+      { content: 'Let me check that.', toolCalls: [{ name: 'check_bdscript_code', args: { codes: [FIXED] } }] },
+      { content: fence(FIXED) }
+    ]);
+
+    const { events } = await runStreaming();
+    expect(events.some((e) => e.type === 'reset')).toBe(true);
+    expect(shownText(events)).toBe(fence(FIXED));
+  });
+
+  it('resets a rejected answer, streams the repair and counts its cost separately', async () => {
+    const { runStreaming } = serviceWith([
+      { content: fence(BROKEN), cost: 0.01 },
+      { content: fence(FIXED), cost: 0.02 }
+    ]);
+
+    const { answer, events, usage } = await runStreaming();
+    expect(answer).toBe(fence(FIXED));
+    expect(events).toContainEqual({ type: 'status', status: 'repairing' });
+    expect(shownText(events)).toBe(fence(FIXED));
+    expect(usage.cost).toBeCloseTo(0.03);
+    expect(usage.repairCost).toBeCloseTo(0.02);
+  });
+
+  it('counts usage without streaming too', async () => {
+    const { runStreaming, requests } = serviceWith([{ content: 'Use `$charCount` to count characters.', cost: 0.005 }]);
+    const { events, usage } = await runStreaming(false);
+    expect(requests[0]!.stream).toBe(false);
+    expect(events).toEqual([]);
+    expect(usage).toEqual({ calls: 1, promptTokens: 100, completionTokens: 10, cost: 0.005, repairCost: 0 });
+  });
+});
+
+describe('ReasoningDetails', () => {
+  it('joins streamed text per index and keeps whole fields', () => {
+    const details = new ReasoningDetails();
+    details.add([{ type: 'reasoning.text', text: 'The', format: 'unknown', index: 0 }]);
+    details.add([{ type: 'reasoning.text', text: ' user', index: 0 }]);
+    details.add([{ type: 'reasoning.encrypted', data: 'abc', index: 1 }]);
+    details.add([{ type: 'reasoning.text', signature: 'sig', index: 0 }]);
+    details.add('not an array');
+    expect(details.toArray()).toEqual([
+      { type: 'reasoning.text', text: 'The user', format: 'unknown', index: 0, signature: 'sig' },
+      { type: 'reasoning.encrypted', data: 'abc', index: 1 }
+    ]);
+  });
+
+  it('sends streamed reasoning back with the tool call turn', async () => {
+    const { runStreaming, requests } = serviceWith([
+      {
+        reasoningDeltas: [
+          [{ type: 'reasoning.text', text: 'Check ', index: 0 }],
+          [{ text: 'it.', signature: 's', index: 0 }]
+        ],
+        toolCalls: [{ name: 'check_bdscript_code', args: { codes: [FIXED] } }]
+      },
+      { content: fence(FIXED) }
+    ]);
+
+    await runStreaming();
+    const assistant = requests[1]!.messages.find((m) => m.role === 'assistant') as unknown as Record<string, unknown>;
+    expect(assistant.reasoning_details).toEqual([
+      { type: 'reasoning.text', text: 'Check it.', index: 0, signature: 's' }
+    ]);
   });
 });
