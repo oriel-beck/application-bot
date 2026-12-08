@@ -933,6 +933,105 @@ textarea.code,
   margin: 6px 0 0;
 }
 
+/* Select (custom dropdown, same on every device) */
+.select-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.select-button:focus-visible,
+.select-button.open {
+  outline: none;
+  border-color: var(--accent);
+}
+.select-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.select-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.select-value.placeholder {
+  color: var(--text-muted);
+}
+.select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.select-hint {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.select-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+.select-button.open .select-chevron {
+  transform: rotate(180deg);
+}
+.select-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.select-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  min-height: 0;
+}
+.select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.select-option.active {
+  background: var(--bg-hover);
+}
+.select-option[aria-selected='true'] {
+  font-weight: 500;
+}
+.select-check {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
 /* Model picker */
 .model-picker {
   position: relative;

@@ -11,6 +11,7 @@ import { get } from '@/lib/api';
 import { displayName, relative, usd } from '@/lib/format';
 import { useDebounced } from '@/lib/hooks';
 import type { AccountRow } from '@/lib/types';
+import { Select } from '@/components/select';
 
 const FILTERS = [
   ['all', 'All'],
@@ -77,13 +78,13 @@ function Accounts() {
           <SearchIcon size={15} />
           <input placeholder="Search by name or Discord ID" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <select style={{ width: 'auto' }} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-          {FILTERS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Select
+          style={{ width: 'auto', minWidth: 150 }}
+          value={filter}
+          onChange={setFilter}
+          aria-label="Filter"
+          options={FILTERS.map(([value, label]) => ({ value, label }))}
+        />
         <form
           className="row"
           style={{ flexWrap: 'nowrap' }}
