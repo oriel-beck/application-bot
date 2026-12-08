@@ -110,12 +110,12 @@ export function LegalLinks() {
 }
 
 function Landing() {
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<{ code: string; message: string } | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const error = params.get('login_error');
     if (error) {
-      setLoginError(LOGIN_ERRORS[error] ?? 'The sign-in failed. Please try again.');
+      setLoginError({ code: error, message: LOGIN_ERRORS[error] ?? 'The sign-in failed. Please try again.' });
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
@@ -140,7 +140,12 @@ function Landing() {
           Ask anything about Bot Designer For Discord. Answers are grounded in the BDFD wiki, and BDScript code is
           checked against the real function list before you see it.
         </p>
-        {loginError && <div className="notice error">{loginError}</div>}
+        {loginError && <div className="notice error">{loginError.message}</div>}
+        {loginError?.code === 'not_member' && DISCORD_INVITE && (
+          <a className="btn large" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+            Join the BDFD server
+          </a>
+        )}
         <a className="btn primary large discord" href="/api/auth/login">
           <DiscordMark /> Sign in with Discord
         </a>
