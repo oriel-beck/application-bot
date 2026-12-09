@@ -6,9 +6,11 @@ import { memo, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+import { BDSCRIPT_LANGUAGES } from '@/lib/bdscript-highlight';
+import { Highlighted } from './bdscript-editor';
 import { CopyButton } from './ui';
 
-/** BDScript: `$functions`, their brackets and separators. */
+/** BDScript for rehype-highlight, so the language is known; code blocks draw it with `Highlighted` instead. */
 const bdscript: LanguageFn = () => ({
   name: 'BDScript',
   case_insensitive: true,
@@ -72,7 +74,15 @@ export const Markdown = memo(function Markdown({
                     <CopyButton text={raw} />
                   </div>
                 </div>
-                <pre>{children}</pre>
+                <pre>
+                  {language && BDSCRIPT_LANGUAGES.has(language.toLowerCase()) ? (
+                    <code className="bdscript">
+                      <Highlighted code={raw} />
+                    </code>
+                  ) : (
+                    children
+                  )}
+                </pre>
               </div>
             );
           },

@@ -3,139 +3,179 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, post } from '@/lib/api';
 import type { Diagnostic, SimEmbed, SimResult } from '@/lib/types';
+import { DiagnosticText } from './bdscript-editor';
 import { CheckIcon, PlayIcon } from './icons';
 import { Spinner } from './ui';
 
-type Result =
-  | { kind: 'check'; diagnostics: Diagnostic[] }
-  | { kind: 'simulate'; result: SimResult }
-  | { kind: 'error'; message: string };
-
 const NO_SERVER = 'Can’t reach the server. Check your connection and try again.';
 
-/**
- * "Check" and "Simulate" buttons for a piece of BDScript, and their results. `check={false}` hides
- * Check, for pages that check the code on their own (`useAutoCheck`).
- */
-export function CodeTools({ code, check = true }: { code: string; check?: boolean }) {
+/** The Simulate button (with arguments) for a piece of BDScript, and the simulated reply. */
+export function CodeTools({ code }: { code: string }) {
   const [args, setArgs] = useState('');
-  const [busy, setBusy] = useState<'check' | 'simulate' | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: true; result: SimResult } | { ok: false; message: string } | null>(null);
 
-  const run = async (kind: 'check' | 'simulate') => {
+  const simulate = async () => {
     if (!code.trim()) return;
-    setBusy(kind);
+    setBusy(true);
     try {
-      if (kind === 'check') {
-        const { diagnostics } = await post<{ diagnostics: Diagnostic[] }>('/api/check', { code });
-        setResult({ kind, diagnostics });
-      } else {
-        setResult({ kind, result: await post<SimResult>('/api/simulate', { code, args }) });
-      }
+      setResult({ ok: true, result: await post<SimResult>('/api/simulate', { code, args }) });
     } catch (err) {
-      setResult({ kind: 'error', message: err instanceof ApiError ? err.message : NO_SERVER });
+      setResult({ ok: false, message: err instanceof ApiError ? err.message : NO_SERVER });
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   return (
     <div className="stack">
       <div className="row">
-        {check && (
-          <button className="btn" onClick={() => run('check')} disabled={!!busy || !code.trim()}>
-            {busy === 'check' ? <Spinner small /> : <CheckIcon size={16} />} Check for errors
-          </button>
-        )}
         <input
           className="grow"
           style={{ width: 'auto', minWidth: 140 }}
           placeholder="Arguments ($message), optional"
+          aria-label="Arguments"
           value={args}
           maxLength={1000}
           onChange={(e) => setArgs(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') simulate();
+          }}
         />
-        <button className="btn primary" onClick={() => run('simulate')} disabled={!!busy || !code.trim()}>
-          {busy === 'simulate' ? <Spinner small /> : <PlayIcon size={15} />} Simulate
+        <button className="btn primary" onClick={simulate} disabled={busy || !code.trim()}>
+          {busy ? <Spinner small /> : <PlayIcon size={15} />} Simulate
         </button>
       </div>
-      {result?.kind === 'error' && <div className="notice error">{result.message}</div>}
-      {result?.kind === 'check' &&
-        (result.diagnostics.length === 0 ? (
-          <div className="notice ok">
-            <CheckIcon size={16} /> No problems found.
-          </div>
-        ) : (
-          <DiagnosticList diagnostics={result.diagnostics} />
-        ))}
-      {result?.kind === 'simulate' && <SimResultView result={result.result} />}
+      {result && !result.ok && <div className="notice error">{result.message}</div>}
+      {result?.ok && <SimResultView result={result.result} />}
     </div>
   );
 }
 
-function DiagnosticList({ diagnostics }: { diagnostics: Diagnostic[] }) {
-  return (
-    <div className="diagnostics">
-      {diagnostics.map((d, i) => (
-        <div key={i} className="diagnostic">
-          <span className="where">
-            Line {d.line}:{d.column}
-          </span>
-          {d.message}
-        </div>
-      ))}
-    </div>
-  );
+// --- Automatic error check -----------------------------------------------------------------------
+
+/**
+ * Check results by code, so the same code is never sent twice: kept in memory and in localStorage
+ * (a day, at most CACHE_MAX entries) so they survive a reload. The day limit picks up changes to
+ * BDFD's function list.
+ */
+const CACHE_KEY = 'bdfd-check-cache-v1';
+const CACHE_MAX = 200;
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+type CacheEntry = { d: Diagnostic[]; t: number };
+let memory: Map<string, CacheEntry> | null = null;
+
+function cache(): Map<string, CacheEntry> {
+  if (memory) return memory;
+  memory = new Map();
+  try {
+    const stored = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}') as Record<string, CacheEntry>;
+    for (const [k, v] of Object.entries(stored)) if (Date.now() - v.t < CACHE_TTL_MS) memory.set(k, v);
+  } catch {
+    // Unreadable or blocked storage: start empty.
+  }
+  return memory;
 }
 
-export type AutoCheck =
-  | { state: 'idle' }
-  | { state: 'checking' }
-  | { state: 'done'; diagnostics: Diagnostic[] }
-  | { state: 'failed'; message: string };
+/** A short hash of the code (cyrb53), plus its length. */
+function keyOf(code: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < code.length; i++) {
+    const ch = code.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}.${code.length}`;
+}
+
+function cached(code: string): Diagnostic[] | null {
+  const entry = cache().get(keyOf(code));
+  return entry && Date.now() - entry.t < CACHE_TTL_MS ? entry.d : null;
+}
+
+function remember(code: string, diagnostics: Diagnostic[]) {
+  const map = cache();
+  const key = keyOf(code);
+  map.delete(key);
+  map.set(key, { d: diagnostics, t: Date.now() });
+  while (map.size > CACHE_MAX) map.delete(map.keys().next().value!);
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(map)));
+  } catch {
+    // Full or blocked storage: the memory copy still works.
+  }
+}
+
+export type AutoCheck = {
+  state: 'idle' | 'checking' | 'done' | 'failed';
+  /** The latest errors found. While re-checking edited code they're the previous run's, like an IDE. */
+  diagnostics: Diagnostic[];
+  message?: string;
+  retry: () => void;
+};
 
 /**
  * Checks `code` for errors on its own, `delay` ms after it last changed (0 = right away; pass a
- * delay while someone types). Results for code that has since changed are dropped.
+ * delay while someone types). Code checked before comes from the cache with no request. The
+ * spinner only shows when a check takes a moment, so fast ones don't flicker.
  */
-export function useAutoCheck(code: string, enabled: boolean, delay = 0): AutoCheck & { retry: () => void } {
-  const [check, setCheck] = useState<AutoCheck>({ state: 'idle' });
+export function useAutoCheck(code: string, enabled: boolean, delay = 0): AutoCheck {
+  const [check, setCheck] = useState<Omit<AutoCheck, 'retry'>>({ state: 'idle', diagnostics: [] });
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
 
   useEffect(() => {
+    const id = ++latest.current;
     if (!enabled || !code.trim()) {
-      setCheck({ state: 'idle' });
+      setCheck({ state: 'idle', diagnostics: [] });
       return;
     }
-    const id = ++latest.current;
+    const hit = cached(code);
+    if (hit) {
+      setCheck({ state: 'done', diagnostics: hit });
+      return;
+    }
+    let spinner: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
-      setCheck({ state: 'checking' });
+      spinner = setTimeout(() => {
+        if (id === latest.current) setCheck((c) => ({ ...c, state: 'checking' }));
+      }, 250);
       try {
         const { diagnostics } = await post<{ diagnostics: Diagnostic[] }>('/api/check', { code });
+        remember(code, diagnostics);
         if (id === latest.current) setCheck({ state: 'done', diagnostics });
       } catch (err) {
         if (id === latest.current)
-          setCheck({ state: 'failed', message: err instanceof ApiError ? err.message : NO_SERVER });
+          setCheck({ state: 'failed', diagnostics: [], message: err instanceof ApiError ? err.message : NO_SERVER });
+      } finally {
+        clearTimeout(spinner);
       }
     }, delay);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(spinner);
+    };
   }, [code, enabled, delay, attempt]);
 
   return { ...check, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** One-line result of `useAutoCheck`: a spinner, a checkmark, or the number of errors. */
-export function CheckStatus({ check }: { check: AutoCheck & { retry: () => void } }) {
+export function CheckStatus({ check }: { check: AutoCheck }) {
   let body: React.ReactNode = null;
+  let tone = 'muted';
   if (check.state === 'checking') {
     body = (
       <>
-        <Spinner small /> Checking for errors…
+        <Spinner small /> Checking…
       </>
     );
   } else if (check.state === 'done') {
     const n = check.diagnostics.length;
+    tone = n ? 'bad' : 'good';
     body = n ? (
       <>
         <ErrorMark /> {n === 1 ? '1 error' : `${n} errors`}
@@ -155,23 +195,32 @@ export function CheckStatus({ check }: { check: AutoCheck & { retry: () => void 
       </>
     );
   }
-  const tone = check.state === 'done' ? (check.diagnostics.length ? 'bad' : 'good') : 'muted';
   return (
-    <span
-      className={`check-status ${tone}`}
-      role="status"
-      aria-live="polite"
-      title={check.state === 'failed' ? check.message : undefined}
-    >
+    <span className={`check-status ${tone}`} role="status" aria-live="polite" title={check.message}>
       {body}
     </span>
   );
 }
 
-/** The errors `useAutoCheck` found, if any. */
-export function CheckErrors({ check }: { check: AutoCheck }) {
-  if (check.state !== 'done' || !check.diagnostics.length) return null;
-  return <DiagnosticList diagnostics={check.diagnostics} />;
+/** The errors `useAutoCheck` found, as a list; clicking one jumps to it. */
+export function CheckErrors({ check, onJump }: { check: AutoCheck; onJump?: (d: Diagnostic) => void }) {
+  if (check.state === 'idle' || check.state === 'failed' || !check.diagnostics.length) return null;
+  return (
+    <ul className="diagnostics" aria-label="Errors">
+      {check.diagnostics.map((d, i) => (
+        <li key={i}>
+          <button type="button" className="diagnostic" onClick={() => onJump?.(d)} disabled={!onJump}>
+            <span className="where">
+              {d.line}:{d.column}
+            </span>
+            <span>
+              <DiagnosticText message={d.message} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function ErrorMark() {

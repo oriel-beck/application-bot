@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, patch, post } from '@/lib/api';
 import type { Artifact } from '@/lib/types';
+import { BdscriptEditor } from './bdscript-editor';
+import { CheckStatus, useAutoCheck } from './code-tools';
 import { Modal, Spinner, useToast } from './ui';
 
 /**
@@ -20,6 +22,7 @@ export function ImportCodeModal({ onClose }: { onClose: () => void }) {
   const [suggesting, setSuggesting] = useState(false);
   const [conflict, setConflict] = useState<{ id: string; title: string } | null>(null);
   const titleEdited = useRef(false);
+  const check = useAutoCheck(code, true, 400);
 
   // No name typed yet: suggest one from the code once the user stops pasting/typing.
   useEffect(() => {
@@ -131,19 +134,21 @@ export function ImportCodeModal({ onClose }: { onClose: () => void }) {
             />
           </label>
         </div>
-        <label className="field">
-          <span>Code</span>
-          <textarea
-            className="code editor"
-            spellCheck={false}
+        <div className="field">
+          <span className="row between">
+            Code <CheckStatus check={check} />
+          </span>
+          <BdscriptEditor
+            label="Code"
             value={code}
+            onChange={setCode}
+            diagnostics={check.diagnostics}
             maxLength={50000}
             placeholder={'$nomention\n$title[Hello $username!]'}
-            onChange={(e) => setCode(e.target.value)}
-            style={{ minHeight: 220 }}
+            minHeight={220}
             autoFocus
           />
-        </label>
+        </div>
         <div className="row end">
           <button type="button" className="btn" onClick={onClose}>
             Cancel

@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { CodeTools } from '@/components/code-tools';
+import { useEffect, useRef, useState } from 'react';
+import { BdscriptEditor, type EditorHandle } from '@/components/bdscript-editor';
+import { CheckErrors, CheckStatus, CodeTools, useAutoCheck } from '@/components/code-tools';
+import { errorRange } from '@/lib/bdscript-highlight';
 import { TOOLS_CODE_KEY } from '@/lib/format';
 
-/** Check BDScript for errors and run it in the simulator. */
+/** Any BDScript: checked for errors as you type, and run in the simulator. */
 export default function ToolsPage() {
   const [code, setCode] = useState('');
+  const editor = useRef<EditorHandle>(null);
+  const check = useAutoCheck(code, true, 400);
   useEffect(() => {
     setCode(sessionStorage.getItem(TOOLS_CODE_KEY) ?? '');
   }, []);
@@ -21,21 +25,34 @@ export default function ToolsPage() {
           <div>
             <h1>Check &amp; simulate</h1>
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              Paste BDScript to find errors, or simulate it to see what your bot would reply. Discord actions (bans,
-              roles, messages elsewhere) are listed, not performed.
+              Paste BDScript and errors are underlined as you type. Simulate shows what your bot would reply; Discord
+              actions (bans, roles, messages elsewhere) are listed, not performed.
             </p>
           </div>
         </div>
         <div className="split">
-          <textarea
-            className="code editor"
-            spellCheck={false}
-            placeholder={'$nomention\n$title[Hello $username!]\n$description[You said: $message]'}
-            value={code}
-            maxLength={20000}
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <CodeTools code={code} />
+          <div className="stack">
+            <div className="row between">
+              <span className="muted small">BDScript</span>
+              <CheckStatus check={check} />
+            </div>
+            <BdscriptEditor
+              ref={editor}
+              label="BDScript code"
+              value={code}
+              onChange={setCode}
+              diagnostics={check.diagnostics}
+              placeholder={'$nomention\n$title[Hello $username!]\n$description[You said: $message]'}
+              maxLength={20000}
+              minHeight={320}
+            />
+            <CheckErrors check={check} onJump={(d) => editor.current?.select(...errorRange(code, d))} />
+          </div>
+          <div className="card">
+            <h2>Simulate</h2>
+            <p className="muted small">See what your bot would reply to a message.</p>
+            <CodeTools code={code} />
+          </div>
         </div>
       </div>
     </div>

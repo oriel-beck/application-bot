@@ -1817,29 +1817,201 @@ pre.plain {
 .split > * {
   min-width: 0;
 }
-.code-editable {
-  cursor: text;
+/* --- Code editor (components/bdscript-editor.tsx) ------------------------------------------- */
+
+.code-editor {
+  display: flex;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  outline: 1px solid transparent;
-  outline-offset: 2px;
-  transition: outline-color 0.12s;
+  background: var(--code-bg);
+  overflow: hidden;
+  transition: border-color 0.12s;
 }
-.code-editable:hover,
-.code-editable:focus-visible {
-  outline-color: var(--border-strong);
+.code-editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.code-editable:focus-visible {
-  outline: 2px solid var(--accent);
-}
-.code-editable .markdown > :last-child {
-  margin-bottom: 0;
-}
-.editor {
-  min-height: 300px;
-  resize: vertical;
+.code-gutter {
+  flex: none;
+  overflow: hidden;
+  padding: 12px 0;
+  min-width: 42px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 13px;
   line-height: 1.55;
-  tab-size: 2;
+  color: var(--text-muted);
+  opacity: 0.7;
+  border-right: 1px solid var(--border);
+  user-select: none;
+}
+.code-gutter > div > div {
+  padding: 0 10px 0 8px;
+}
+.code-gutter .err {
+  color: var(--danger);
+  opacity: 1;
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--danger);
+}
+.code-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.code-surface pre,
+.code-surface textarea {
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 4;
+  letter-spacing: normal;
   white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.code-surface pre {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text);
+}
+.code-surface textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  box-shadow: none !important;
+}
+.code-surface textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+.code-surface textarea::selection {
+  background: var(--accent-soft);
+  color: transparent;
+}
+.code-probe {
+  position: absolute;
+  visibility: hidden;
+  left: 0;
+  top: 0;
+}
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  opacity: 0.75;
+}
+.code-editor:hover .code-copy,
+.code-copy:focus-visible {
+  opacity: 1;
+}
+.code-tooltip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(380px, 90%);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform: translateX(-12px);
+}
+.code-tooltip code,
+.diagnostic code {
+  font-family: var(--mono);
+  font-size: 0.95em;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+}
+.save-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.save-bar input {
+  flex: 1;
+  min-width: 180px;
+  width: auto;
+}
+
+/* BDScript tokens (lib/bdscript-highlight.ts) */
+.tok-function {
+  color: #6cb6ff;
+}
+.tok-control {
+  color: #f0a35e;
+  font-weight: 600;
+}
+.tok-comment,
+.tok-comment * {
+  color: #7f8496;
+  font-style: italic;
+}
+.tok-bracket {
+  color: #e5c07b;
+}
+.tok-separator {
+  color: #e06c9f;
+  font-weight: 600;
+}
+.tok-escape {
+  color: #56d4bc;
+}
+.tok-number {
+  color: #b5cea8;
+}
+.tok-operator {
+  color: #ff9b7a;
+}
+.tok-err {
+  text-decoration: underline wavy var(--danger);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+@media (prefers-color-scheme: light) {
+  .tok-function {
+    color: #0b62c4;
+  }
+  .tok-control {
+    color: #b35a00;
+  }
+  .tok-comment,
+  .tok-comment * {
+    color: #8a8f98;
+  }
+  .tok-bracket {
+    color: #9a6700;
+  }
+  .tok-separator {
+    color: #c0367a;
+  }
+  .tok-escape {
+    color: #0f8a76;
+  }
+  .tok-number {
+    color: #2f7d32;
+  }
+  .tok-operator {
+    color: #b42318;
+  }
 }
 
 .check-status {
@@ -1871,19 +2043,36 @@ pre.plain {
 .diagnostics {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .diagnostic {
-  padding: 8px 12px;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+  border: 0;
   border-radius: 8px;
   background: var(--danger-soft);
   font-size: 13.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.diagnostic:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.diagnostic:disabled {
+  cursor: default;
 }
 .diagnostic .where {
+  flex: none;
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--text-muted);
-  margin-right: 8px;
+  color: var(--danger);
+  padding-top: 1px;
 }
 
 /* Simulated Discord message */

@@ -130,8 +130,8 @@ function Landing() {
         <section className="landing-hero">
           <h1>Stuck on a BDFD command? Ask here.</h1>
           <p className="lead">
-            Ask how to build something, what a function does or why your code won&apos;t run, the same way you&apos;d ask
-            in a support post. You don&apos;t have to wait for someone to be online.
+            Ask how to build something, what a function does or why your code won&apos;t run, the same way you&apos;d
+            ask in a support post. You don&apos;t have to wait for someone to be online.
           </p>
           {loginError && <div className="notice error">{loginError.message}</div>}
           <div className="landing-actions">

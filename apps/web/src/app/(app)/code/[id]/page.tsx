@@ -2,18 +2,22 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BdscriptEditor, type EditorHandle } from '@/components/bdscript-editor';
 import { CheckErrors, CheckStatus, CodeTools, useAutoCheck } from '@/components/code-tools';
 import { EditIcon, RestoreIcon, TrashIcon } from '@/components/icons';
-import { Markdown } from '@/components/markdown';
 import { BackLink, Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
 import { del, patch, post } from '@/lib/api';
-import { dateTime, fenced } from '@/lib/format';
+import { dateTime } from '@/lib/format';
+import { BDSCRIPT_LANGUAGES, errorRange } from '@/lib/bdscript-highlight';
 import { useApi } from '@/lib/hooks';
 import type { Artifact, ArtifactVersion } from '@/lib/types';
 import { Select } from '@/components/select';
 
-/** One piece of saved code: its versions, editing (a save makes a new version), check and simulate. */
+/**
+ * One piece of saved code: its versions, simulate, and the code in an editor that checks it as you
+ * type. Changing the code shows Save (a new version) and Discard.
+ */
 export default function ArtifactPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -24,7 +28,6 @@ export default function ArtifactPage() {
     keepDays: number;
   }>(`/api/artifacts/${id}`);
   const [selected, setSelected] = useState<number | null>(null);
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -32,13 +35,16 @@ export default function ArtifactPage() {
   const [deleting, setDeleting] = useState(false);
   const [reverting, setReverting] = useState(false);
 
+  const editor = useRef<EditorHandle>(null);
+
   const shownVersion = data?.versions.find((v) => v.version === selected) ?? data?.versions[0];
-  const language = data?.artifact.language ?? '';
-  const autoCheck = useAutoCheck(
-    editing ? draft : (shownVersion?.code ?? ''),
-    !!data && ['bdscript', 'bds', 'bdfd', ''].includes(language),
-    editing ? 600 : 0
-  );
+  const dirty = !!shownVersion && draft !== shownVersion.code;
+  const autoCheck = useAutoCheck(draft, !!data && BDSCRIPT_LANGUAGES.has(data.artifact.language), dirty ? 400 : 0);
+
+  // Show the chosen version's code (on load, on switching versions, after saving).
+  useEffect(() => {
+    if (shownVersion) setDraft(shownVersion.code);
+  }, [shownVersion?.version, shownVersion?.code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (data && selected === null) setSelected(data.versions[0]?.version ?? null);
@@ -60,12 +66,7 @@ export default function ArtifactPage() {
   const { artifact, versions, keepDays } = data;
   const version = versions.find((v) => v.version === selected) ?? versions[0];
   const latest = versions[0];
-  const isBdscript = ['bdscript', 'bds', 'bdfd', ''].includes(artifact.language);
-
-  const startEditing = () => {
-    setDraft(version?.code ?? '');
-    setEditing(true);
-  };
+  const isBdscript = BDSCRIPT_LANGUAGES.has(artifact.language);
 
   const saveVersion = async () => {
     setSaving(true);
@@ -74,7 +75,6 @@ export default function ArtifactPage() {
         code: draft,
         note: note.trim() || undefined
       });
-      setEditing(false);
       setNote('');
       await reload();
       setSelected(res.version.version);
@@ -122,7 +122,7 @@ export default function ArtifactPage() {
                 <Select
                   style={{ width: 'auto', maxWidth: '100%' }}
                   value={version?.version}
-                  disabled={editing}
+                  disabled={dirty}
                   onChange={setSelected}
                   aria-label="Version"
                   options={versions.map((v) => ({
@@ -134,12 +134,12 @@ export default function ArtifactPage() {
               </div>
               {isBdscript && <CheckStatus check={autoCheck} />}
             </div>
-            {version?.note && !editing && (
+            {version?.note && !dirty && (
               <p className="muted small" style={{ margin: 0 }}>
                 {version.note}
               </p>
             )}
-            {version?.supersededAt && !editing && (
+            {version?.supersededAt && !dirty && (
               <div className="notice row between" style={{ gap: 10 }}>
                 <span className="small">
                   An older version, saved {dateTime(version.createdAt)}. Older versions are kept for {keepDays} days
@@ -150,65 +150,47 @@ export default function ArtifactPage() {
                 </button>
               </div>
             )}
-            {editing ? (
-              <div className="stack">
-                <textarea
-                  className="code editor"
-                  spellCheck={false}
-                  value={draft}
-                  maxLength={50000}
-                  onChange={(e) => setDraft(e.target.value)}
-                  autoFocus
-                />
+            <BdscriptEditor
+              ref={editor}
+              label={`Code of ${artifact.title}`}
+              value={draft}
+              onChange={setDraft}
+              diagnostics={autoCheck.diagnostics}
+              highlight={isBdscript}
+              maxLength={50000}
+              copy
+            />
+            <CheckErrors check={autoCheck} onJump={(d) => editor.current?.select(...errorRange(draft, d))} />
+            {dirty && (
+              <div className="save-bar">
                 <input
-                  placeholder="What changed? (optional)"
+                  placeholder="Note (optional)"
+                  aria-label="What changed"
                   value={note}
                   maxLength={200}
                   onChange={(e) => setNote(e.target.value)}
                 />
-                <div className="row end">
-                  <button className="btn" onClick={() => setEditing(false)}>
-                    Cancel
-                  </button>
-                  <button
-                    className="btn primary"
-                    disabled={saving || !draft.trim() || draft === version?.code}
-                    onClick={saveVersion}
-                  >
-                    Save as version {(latest?.version ?? 0) + 1}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div
-                className="code-editable"
-                tabIndex={0}
-                aria-label="Edit the code"
-                title="Click to edit"
-                onClick={(e) => {
-                  // Leave the code block's own buttons (Copy) alone, and let people select text.
-                  if ((e.target as HTMLElement).closest('button, a')) return;
-                  if (window.getSelection()?.toString()) return;
-                  startEditing();
-                }}
-                onKeyDown={(e) => {
-                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    startEditing();
-                  }
-                }}
-              >
-                <Markdown text={fenced(version?.code ?? '', artifact.language || 'bdscript')} />
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setDraft(version?.code ?? '');
+                    setNote('');
+                  }}
+                >
+                  Discard
+                </button>
+                <button className="btn primary" disabled={saving || !draft.trim()} onClick={saveVersion}>
+                  Save as version {(latest?.version ?? 0) + 1}
+                </button>
               </div>
             )}
-            <CheckErrors check={autoCheck} />
           </div>
           <div>
             {isBdscript ? (
               <div className="card">
                 <h2>Simulate</h2>
                 <p className="muted small">See what your bot would reply. Discord actions are listed, not performed.</p>
-                <CodeTools code={editing ? draft : (version?.code ?? '')} check={false} />
+                <CodeTools code={draft} />
               </div>
             ) : (
               <p className="muted small">Checking and simulating only work for BDScript.</p>
