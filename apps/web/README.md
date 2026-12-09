@@ -19,6 +19,7 @@ against the API (`apps/api`) on the same origin. The edge Caddy (`deploy/vps/edg
 - The chat (`chat-view.tsx`) lives in the `(chat)` **layout**, not a page, so a new chat keeps streaming when its URL changes from `/` to `/c/:id`.
 - The chat list in the sidebar (`shell.tsx`) groups pinned chats first. Answer ratings are `components/feedback.tsx`; the import and save dialogs are `import-code.tsx` and `SaveCodeModal` in `chat-view.tsx`.
 - `src/lib/api.ts` is the API client, including the server-sent-events reader for answers. `src/lib/types.ts` mirrors the API's response shapes: change both together.
+- **SEO:** search engines only see the public pages: `/` (the landing page, rendered on the server when there is no `bdfd_session` cookie, see `(app)/layout.tsx`), `/terms` and `/privacy`. Everything else in `(app)` is `noindex` and disallowed in `robots.ts`. Site-wide metadata, Open Graph tags and schema.org data are in `app/layout.tsx` (texts in `src/lib/site.ts`); also `sitemap.ts`, `manifest.ts`, `opengraph-image.tsx` (link previews) and `apple-icon.tsx`. Add new public pages to `sitemap.ts`.
 - Styles are one plain stylesheet, `src/app/globals.css` (dark by default, light with the system setting).
 - The web app's dependencies stay in `apps/web/node_modules` (`installConfig.hoistingLimits`), so the bot and API images don't carry Next.js.
 

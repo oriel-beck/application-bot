@@ -30,10 +30,11 @@ type State =
 
 /**
  * Loads the signed-in user and shows the sign-in, no-access or maintenance screen instead of the
- * app when needed.
+ * app when needed. `signedOut`: the server saw no session cookie.
  */
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+export function SessionProvider({ children, signedOut = false }: { children: ReactNode; signedOut?: boolean }) {
+  // No session cookie (checked on the server): show the landing page at once, with no request.
+  const [state, setState] = useState<State>(signedOut ? { kind: 'signed-out' } : { kind: 'loading' });
   const [chats, setChatsState] = useState<ChatSummary[] | null>(null);
 
   const refreshMe = useCallback(async () => {
@@ -54,8 +55,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshMe();
-  }, [refreshMe]);
+    if (!signedOut) void refreshMe();
+  }, [signedOut, refreshMe]);
 
   const me = state.kind === 'ready' ? state.me : null;
   const usable = !!me && me.access.allowed && !(me.maintenance.enabled && !me.scopes.length);

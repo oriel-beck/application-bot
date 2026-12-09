@@ -2,7 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CONTACT_DISCORD_ID, LegalPage } from '@/components/legal';
 
-export const metadata: Metadata = { title: 'Terms of Service' };
+export const metadata: Metadata = {
+  title: 'Terms of Service',
+  description: 'The terms for using BDFD AI, the AI coding assistant for Bot Designer For Discord.',
+  alternates: { canonical: '/terms' },
+  openGraph: { url: '/terms' }
+};
 
 export default function TermsPage() {
   return (

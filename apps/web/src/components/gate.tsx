@@ -149,7 +149,8 @@ function Landing() {
         <a className="btn primary large discord" href="/api/auth/login">
           <DiscordMark /> Sign in with Discord
         </a>
-        <p className="muted small">For members of the BDFD Discord server.</p>
+        <p className="muted small">Free for members of the BDFD Discord server.</p>
+        <h2 className="sr-only">Features</h2>
         <div className="features">
           <Feature
             title="Checked code"
@@ -165,6 +166,15 @@ function Landing() {
             text="Check code for errors or run it in the simulator to see what your bot would reply."
           />
         </div>
+        <section className="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions</h2>
+          {FAQ.map((item) => (
+            <div className="faq-item" key={item.q}>
+              <h3>{item.q}</h3>
+              <p>{item.a}</p>
+            </div>
+          ))}
+        </section>
       </main>
       <footer className="landing-footer">
         <LegalLinks />
@@ -173,6 +183,25 @@ function Landing() {
     </div>
   );
 }
+
+const FAQ = [
+  {
+    q: 'What is BDFD AI?',
+    a: 'An AI assistant for Bot Designer For Discord (BDFD). Ask how to build a command, what a BDScript function does or why your code doesn’t work. Answers are based on the BDFD wiki and the official function list, and link the wiki pages they used.'
+  },
+  {
+    q: 'How is the code checked?',
+    a: 'Every BDScript block in an answer is parsed and checked against the real BDFD function list: function names, arguments and brackets. Problems go back to the AI to fix before you see the answer. You can also check your own code, or run it in the simulator to see what your bot would reply.'
+  },
+  {
+    q: 'Who can use it, and does it cost anything?',
+    a: 'Anyone in the BDFD Discord server: sign in with Discord. It’s free, with a usage limit every few hours and every week so everyone gets a fair share. The site only reads your Discord username and avatar, and checks that you are in the server.'
+  },
+  {
+    q: 'Is it the same AI as the bot in the BDFD server?',
+    a: 'Yes. Mention the bot in a support post to get an answer there; those answers show up in your chats here, where you can continue them.'
+  }
+];
 
 function Feature({ title, text }: { title: string; text: string }) {
   return (

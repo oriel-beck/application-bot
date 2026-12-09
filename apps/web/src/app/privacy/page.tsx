@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import { CONTACT_DISCORD_ID, LegalPage } from '@/components/legal';
 
-export const metadata: Metadata = { title: 'Privacy Policy' };
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description:
+    'What BDFD AI collects when you sign in with Discord and chat, why, how long it is kept and how to delete it.',
+  alternates: { canonical: '/privacy' },
+  openGraph: { url: '/privacy' }
+};
 
 export default function PrivacyPage() {
   return (
