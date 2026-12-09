@@ -27,7 +27,8 @@ const ACCOUNT_VIEWERS: Scope[] = ['usage.view', 'access.accounts', 'accounts.pre
 /**
  * Admin pages' API (`/api/admin/*`). Every route needs a scope (`src/scopes.ts`); every change is
  * written to `web.audit_log`. Changes to access rules, grants or limits invalidate the access cache.
- * Admins see usage and rules, never the content of other users' chats or saved code.
+ * Admins see usage and rules, never the content of other users' chats or saved code (except answers
+ * a user chose to rate: `routes/feedback.ts`).
  */
 export const adminRoutes =
   (deps: Deps): FastifyPluginAsync =>

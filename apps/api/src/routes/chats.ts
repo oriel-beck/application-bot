@@ -18,6 +18,7 @@ import { currentUser, HttpError, openEventStream, parse } from '../http.js';
 import { billedCost, checkLimits } from '../limits.js';
 import type { Deps } from '../server.js';
 import { loadCodeRefs } from './artifacts.js';
+import { feedbackFor } from './feedback.js';
 
 const id = z.object({ id: z.uuid() });
 const title = z.string().trim().min(1).max(120);
@@ -78,9 +79,14 @@ export const chatRoutes =
       const user = currentUser(request);
       const chat = await owned(user.id, parse(id, request.params).id);
       const rows = await db.select().from(messages).where(eq(messages.chat, chat.id)).orderBy(asc(messages.createdAt));
+      const ratings = await feedbackFor(
+        db,
+        user.id,
+        rows.filter((m) => m.role === 'assistant').map((m) => m.id)
+      );
       return {
         chat,
-        messages: rows,
+        messages: rows.map((m) => (m.role === 'assistant' ? { ...m, feedback: ratings.get(m.id) ?? null } : m)),
         running: running.has(user.id.toString())
       };
     });

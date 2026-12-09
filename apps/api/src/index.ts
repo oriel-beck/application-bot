@@ -10,6 +10,7 @@ import { DiscordClient } from './discord.js';
 import { ModelCatalog, policyFromSettings } from './models.js';
 import { defaultSettings, SettingsService } from './settings.js';
 import { purgeExpiredCode } from './routes/artifacts.js';
+import { purgeExpiredFeedback } from './routes/feedback.js';
 import { buildServer } from './server.js';
 import { AccessService, SessionService, UsageService } from './services.js';
 
@@ -66,11 +67,16 @@ startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
 
 await app.listen({ port: config.PORT, host: config.HOST });
 
-// The trash and replaced versions of saved code are kept 30 days.
+// The trash and replaced versions of saved code are kept 30 days, ratings 180 days.
 const purge = () =>
-  purgeExpiredCode(db)
-    .then((n) => (n.artifacts || n.versions) && app.log.info(n, 'purged expired saved code'))
-    .catch((err: unknown) => app.log.error({ err }, 'purging saved code failed'));
+  Promise.all([
+    purgeExpiredCode(db)
+      .then((n) => (n.artifacts || n.versions) && app.log.info(n, 'purged expired saved code'))
+      .catch((err: unknown) => app.log.error({ err }, 'purging saved code failed')),
+    purgeExpiredFeedback(db)
+      .then((n) => n && app.log.info({ feedback: n }, 'purged expired feedback'))
+      .catch((err: unknown) => app.log.error({ err }, 'purging feedback failed'))
+  ]);
 void purge();
 setInterval(purge, 3_600_000).unref();
 

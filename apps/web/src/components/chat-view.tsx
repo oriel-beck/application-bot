@@ -12,6 +12,7 @@ import { Markdown, type CodeAction } from './markdown';
 import { ModelPicker } from './model-picker';
 import { Select } from './select';
 import { useSession } from './session';
+import { AnswerFeedback } from './feedback';
 import { Badge, CopyButton, ErrorBox, Modal, Spinner, useToast } from './ui';
 
 const MODEL_KEY = 'bdfd-ai:model';
@@ -476,6 +477,7 @@ function MessageView({ message, codeActions }: { message: Message; codeActions: 
       {message.status === 'complete' && (
         <div className="message-foot">
           <CopyButton text={message.content} />
+          <AnswerFeedback message={message} />
           {message.model && <span className="muted small">{message.model}</span>}
           {message.cost !== null && message.cost > 0 && <span className="muted small">{usd(message.cost, 4)}</span>}
         </div>

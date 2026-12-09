@@ -9,6 +9,7 @@ export type Scope =
   | 'access.accounts'
   | 'accounts.premium'
   | 'audit.view'
+  | 'feedback.view'
   | 'admins.grant';
 
 export interface WindowUsage {
@@ -68,7 +69,34 @@ export interface Message {
   askedByName: string | null;
   /** User messages: saved code attached with @. */
   refs?: CodeRef[] | null;
+  /** Assistant messages: the user's rating. */
+  feedback?: Feedback | null;
   createdAt: string;
+}
+
+export type FeedbackReason = 'wrong_code' | 'made_up' | 'not_answered' | 'unclear' | 'other';
+
+export interface Feedback {
+  rating: 'up' | 'down';
+  reasons: FeedbackReason[];
+  comment: string | null;
+}
+
+/** A rating on the admin review page. */
+export interface FeedbackEntry extends Feedback {
+  id: string;
+  user: string;
+  userName: string | null;
+  question: string;
+  refs: CodeRef[] | null;
+  answer: string;
+  model: string | null;
+  sources: Source[] | null;
+  answeredAt: string;
+  updatedAt: string;
+  reviewedAt: string | null;
+  reviewedByName: string | null;
+  note: string | null;
 }
 
 export interface CodeRef {

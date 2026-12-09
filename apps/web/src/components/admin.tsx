@@ -18,6 +18,7 @@ export const SCOPE_LABELS: Record<Scope, string> = {
   'access.accounts': 'Account access & limits',
   'accounts.premium': 'Premium accounts',
   'audit.view': 'Audit log',
+  'feedback.view': 'Answer feedback',
   'admins.grant': 'Grant scopes'
 };
 
@@ -27,6 +28,7 @@ export const ADMIN_TABS: { href: string; label: string; scopes: Scope[] }[] = [
   { href: '/admin/access', label: 'Roles', scopes: ['access.roles'] },
   { href: '/admin/accounts', label: 'Accounts', scopes: ['usage.view', 'access.accounts', 'accounts.premium'] },
   { href: '/admin/admins', label: 'Admins', scopes: ['admins.grant'] },
+  { href: '/admin/feedback', label: 'Feedback', scopes: ['feedback.view'] },
   { href: '/admin/audit', label: 'Audit log', scopes: ['audit.view'] }
 ];
 

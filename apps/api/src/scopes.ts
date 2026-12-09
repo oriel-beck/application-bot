@@ -8,6 +8,7 @@ export const SCOPES = {
   'access.accounts': 'Account status (allowed, blocked, restricted), limit overrides, usage resets',
   'accounts.premium': 'Premium status of accounts',
   'audit.view': 'Read the audit log of admin changes',
+  'feedback.view': 'Read rated answers (with their question) and mark them reviewed',
   'admins.grant': 'See admin grants, and grant or revoke scopes they hold (never this one: only the owner can)'
 } as const;
 

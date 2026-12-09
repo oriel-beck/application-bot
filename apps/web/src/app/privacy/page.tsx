@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: 'Privacy Policy' };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 8, 2026">
+    <LegalPage title="Privacy Policy" updated="December 9, 2026">
       <p>
         This policy explains what the BDFD AI website (“the site”) collects, why, where it is stored and what you can do
         about it. The site is a web version of the BDFD AI assistant of the Application Bot, for members of the Bot
@@ -38,6 +38,10 @@ export default function PrivacyPage() {
           <strong>Saved code</strong>: code you choose to save, with each version.
         </li>
         <li>
+          <strong>Answer ratings</strong>: when you rate an answer (thumbs up or down), a copy of that answer, your
+          question (with any saved code you attached to it), the model, and the reasons and comment you give.
+        </li>
+        <li>
           <strong>Usage</strong>: for each answer, the cost, token counts, model and time, to apply usage limits.
         </li>
         <li>
@@ -61,7 +65,9 @@ export default function PrivacyPage() {
       </ul>
       <p>
         We do not sell your data, show ads, or use your chats to train models. Site admins can see your account, access
-        rules and usage (costs and models), but <strong>not</strong> the content of your chats or saved code.
+        rules and usage (costs and models), but <strong>not</strong> the content of your chats or saved code. The one
+        exception is answers you rate: admins who review ratings can read the rated answer and its question, to improve
+        the AI.
       </p>
 
       <h2>3. Third parties</h2>
@@ -84,6 +90,10 @@ export default function PrivacyPage() {
       <h2>4. Retention</h2>
       <ul>
         <li>Chats and saved code: until you delete them. Deleting a chat deletes its messages.</li>
+        <li>
+          Answer ratings: 180 days after you last change them. Removing a rating (click the thumb again) deletes its
+          copy; deleting the chat does not, so remove ratings first if you want them gone.
+        </li>
         <li>Usage records and admin records: kept to run limits and for accountability.</li>
         <li>Sign-in sessions: 30 days, or until you sign out.</li>
         <li>Answers logged from Discord and never opened on the site: 30 days.</li>

@@ -898,8 +898,9 @@ textarea.code,
 }
 .message-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 10px;
   margin-top: 6px;
   opacity: 0.7;
 }
@@ -2041,4 +2042,98 @@ pre.plain {
 }
 .trigger-line code {
   overflow-wrap: anywhere;
+}
+
+/* Thumbs up/down under answers */
+.feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.feedback .icon-btn.active {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.feedback .icon-btn.active.down {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.feedback .link-button {
+  margin-left: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Toggle chips (pick any) */
+.choice {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.choice:hover {
+  background: var(--bg-hover);
+}
+.choice.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Admin feedback review */
+.feedback-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.feedback-entry.reviewed {
+  opacity: 0.75;
+}
+.feedback-entry .rating {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+}
+.feedback-entry .rating.up {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.feedback-entry .rating.down {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.feedback-entry blockquote {
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--border-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-entry summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.feedback-q {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bubble-plain {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-answer {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+  min-width: 0;
+}
+.choice.static {
+  cursor: default;
 }

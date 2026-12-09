@@ -145,6 +145,46 @@ export const artifactVersions = web.table(
   (t) => [uniqueIndex('artifact_versions_artifact_version_idx').on(t.artifact, t.version)]
 );
 
+export const feedbackRating = web.enum('feedback_rating', ['up', 'down']);
+
+/** Why an answer was rated down (picked by the user). */
+export const FEEDBACK_REASONS = ['wrong_code', 'made_up', 'not_answered', 'unclear', 'other'] as const;
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
+
+/**
+ * A rating of an answer. Holds a copy of the question and answer, so it can be reviewed after the
+ * chat is deleted; deleted for good after `FEEDBACK_DAYS`.
+ */
+export const feedback = web.table(
+  'feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** The rated answer, while its chat exists. */
+    message: uuid('message').references(() => messages.id, { onDelete: 'set null' }),
+    user: bigint('user', { mode: 'bigint' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    rating: feedbackRating('rating').notNull(),
+    reasons: text('reasons').array().notNull().default([]),
+    comment: text('comment'),
+    question: text('question').notNull(),
+    /** Saved code attached to the question. */
+    refs: jsonb('refs').$type<CodeRef[]>(),
+    answer: text('answer').notNull(),
+    model: text('model'),
+    sources: jsonb('sources'),
+    /** When the answer was written. */
+    answeredAt: timestamp('answered_at', { mode: 'date' }).notNull(),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+    /** Admin review. */
+    reviewedAt: timestamp('reviewed_at', { mode: 'date' }),
+    reviewedBy: bigint('reviewed_by', { mode: 'bigint' }),
+    note: text('note')
+  },
+  (t) => [uniqueIndex('feedback_message_idx').on(t.message), index('feedback_updated_idx').on(t.updatedAt)]
+);
+
 /** One row per answer (or failed attempt that cost money). */
 export const usageEvents = web.table(
   'usage_events',

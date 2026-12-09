@@ -18,6 +18,7 @@ import { toolRoutes } from './routes/tools.js';
 import type { AccessService, SessionService, UsageService } from './services.js';
 import type { SettingsService } from './settings.js';
 import { adminRoutes } from './routes/admin.js';
+import { feedbackRoutes } from './routes/feedback.js';
 
 export interface Deps {
   config: Config;
@@ -103,6 +104,7 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   await app.register(chatRoutes(deps));
   await app.register(artifactRoutes(deps));
   await app.register(adminRoutes(deps));
+  await app.register(feedbackRoutes(deps));
   return app;
 }
 
