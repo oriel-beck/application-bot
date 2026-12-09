@@ -5,8 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BdscriptEditor, type EditorHandle } from '@/components/bdscript-editor';
 import { CheckErrors, CheckStatus, CodeTools, useAutoCheck } from '@/components/code-tools';
-import { EditIcon, RestoreIcon, TrashIcon } from '@/components/icons';
-import { BackLink, Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
+import { RestoreIcon, TrashIcon } from '@/components/icons';
+import { BackLink, Badge, ConfirmModal, ErrorBox, Loading, useToast } from '@/components/ui';
 import { del, patch, post } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { BDSCRIPT_LANGUAGES, errorRange } from '@/lib/bdscript-highlight';
@@ -31,7 +31,6 @@ export default function ArtifactPage() {
   const [draft, setDraft] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reverting, setReverting] = useState(false);
 
@@ -91,14 +90,20 @@ export default function ArtifactPage() {
       <div className="page-inner">
         <BackLink href="/code">Saved code</BackLink>
         <div className="page-head">
-          <div className="row">
-            <h1>{artifact.title}</h1>
+          <div className="row" style={{ minWidth: 0 }}>
+            <TitleField
+              key={artifact.title}
+              title={artifact.title}
+              onSave={async (title) => {
+                const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
+                  title
+                });
+                setData({ artifact: updated, versions, keepDays });
+              }}
+            />
             <Badge>{artifact.language}</Badge>
           </div>
-          <div className="row" style={{ gap: 2 }}>
-            <button className="icon-btn" onClick={() => setRenaming(true)} title="Rename" aria-label="Rename">
-              <EditIcon size={17} />
-            </button>
+          <div className="row">
             <button className="icon-btn danger" onClick={() => setDeleting(true)} title="Delete" aria-label="Delete">
               <TrashIcon size={17} />
             </button>
@@ -199,25 +204,6 @@ export default function ArtifactPage() {
         </div>
       </div>
 
-      {renaming && (
-        <PromptModal
-          title="Rename"
-          label="Name"
-          initial={artifact.title}
-          onClose={() => setRenaming(false)}
-          onSubmit={async (title) => {
-            try {
-              const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
-                title
-              });
-              setData({ artifact: updated, versions, keepDays });
-              setRenaming(false);
-            } catch (err) {
-              toast((err as Error).message, 'error');
-            }
-          }}
-        />
-      )}
       {reverting && version && (
         <ConfirmModal
           title={`Restore version ${version.version}?`}
@@ -327,5 +313,56 @@ function TriggerField({ trigger, onSave }: { trigger: string | null; onSave: (tr
         }}
       />
     </label>
+  );
+}
+
+/**
+ * The name as the page title, edited in place: click it to type, Enter or clicking away saves, Esc
+ * puts the saved name back. An empty name isn't saved.
+ */
+function TitleField({ title, onSave }: { title: string; onSave: (title: string) => Promise<void> }) {
+  const toast = useToast();
+  const [value, setValue] = useState(title);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const next = value.trim();
+    if (!next) return setValue(title);
+    if (next === title || busy) return;
+    setBusy(true);
+    try {
+      await onSave(next);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+      setValue(title);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <h1 className="title-field" data-value={value || ' '}>
+      <input
+        aria-label="Name"
+        title="Click to rename"
+        value={value}
+        maxLength={120}
+        size={1}
+        disabled={busy}
+        spellCheck={false}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            setValue(title);
+            const input = e.currentTarget;
+            requestAnimationFrame(() => input.blur());
+          }
+        }}
+      />
+    </h1>
   );
 }

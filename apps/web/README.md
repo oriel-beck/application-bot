@@ -6,14 +6,14 @@ against the API (`apps/api`) on the same origin. The edge Caddy (`deploy/vps/edg
 
 ## Pages
 
-| Route                | What                                                                                                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                  | Signed out: landing page with “Sign in with Discord” (`/api/auth/login`) and the `?login_error=` messages. Signed in: a new chat                                                                              |
-| `/c/:id`             | A chat: streamed answers (status, stop), model picker, saved code attached with @, code blocks with Copy/Save (name and trigger), wiki sources, thumbs up/down on answers, chats imported from Discord        |
-| `/code`, `/code/:id` | Saved code: Import command (name, trigger, code), versions and revert, the code in an editor (changing it shows Save as a new version / Discard), rename, trigger, simulate, trash (restore, delete for good) |
-| `/tools`             | Any BDScript in the editor, checked as you type, and simulate                                                                                                                                                 |
-| `/admin/*`           | Admin pages: Overview, Settings, Roles, Accounts, Admins, Feedback (rated answers to review), Audit log; each tab needs its scopes (see `apps/api/README.md`)                                                 |
-| `/terms`, `/privacy` | Public legal pages                                                                                                                                                                                            |
+| Route                | What                                                                                                                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                  | Signed out: landing page with “Sign in with Discord” (`/api/auth/login`) and the `?login_error=` messages. Signed in: a new chat                                                                                                    |
+| `/c/:id`             | A chat: streamed answers (status, stop), model picker, saved code attached with @, code blocks with Copy/Save (name and trigger), wiki sources, thumbs up/down on answers, chats imported from Discord                              |
+| `/code`, `/code/:id` | Saved code: Import command (name, trigger, code), versions and revert, the code in an editor (changing it shows Save as a new version / Discard), rename by clicking the title, trigger, simulate, trash (restore, delete for good) |
+| `/tools`             | Any BDScript in the editor, checked as you type, and simulate                                                                                                                                                                       |
+| `/admin/*`           | Admin pages: Overview, Settings, Roles, Accounts, Admins, Feedback (rated answers to review), Audit log; each tab needs its scopes (see `apps/api/README.md`)                                                                       |
+| `/terms`, `/privacy` | Public legal pages                                                                                                                                                                                                                  |
 
 - `src/components/session.tsx` loads `/api/me` and shows the sign-in, no-access or maintenance screen (`gate.tsx`) instead of the app.
 - The chat (`chat-view.tsx`) lives in the `(chat)` **layout**, not a page, so a new chat keeps streaming when its URL changes from `/` to `/c/:id`.

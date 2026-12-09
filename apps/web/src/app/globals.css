@@ -1607,6 +1607,48 @@ pre.plain {
 .page-head h1 {
   font-size: 22px;
 }
+/* An h1 that is an input (saved code name): sized to its text by a hidden copy in the same cell. */
+.title-field {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+}
+.title-field::after,
+.title-field input {
+  grid-area: 1 / 1;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 2px 8px;
+  /* The text lines up with the page edge; the box (hover, focus) reaches past it. */
+  margin: 0 0 0 -9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-width: 2ch;
+}
+.title-field::after {
+  content: attr(data-value);
+  /* Inputs need a few pixels past the text before they stop scrolling it. */
+  padding-right: 11px;
+  visibility: hidden;
+  white-space: pre;
+  overflow: hidden;
+}
+.title-field input {
+  /* No width: as a grid item it stretches to the hidden copy's size, margins included. */
+  width: auto;
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+.title-field input:hover {
+  border-color: var(--border);
+}
+.title-field input:focus {
+  border-color: var(--accent);
+  background: var(--bg-input);
+}
 @media (max-width: 820px) {
   .page-inner {
     padding-top: 56px;
