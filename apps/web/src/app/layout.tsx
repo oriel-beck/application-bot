@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui';
-import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/site';
+import { BRAND_COLOR, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -58,7 +58,10 @@ const STRUCTURED_DATA = {
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: dark)', color: '#16161b' },
-    { media: '(prefers-color-scheme: light)', color: '#fbfaf8' }
+    { media: '(prefers-color-scheme: light)', color: '#fbfaf8' },
+    // Browsers use the first tag whose media matches; Discord's link preview uses the last tag
+    // (as its accent color), so this one only colors previews.
+    { color: BRAND_COLOR }
   ]
 };
 

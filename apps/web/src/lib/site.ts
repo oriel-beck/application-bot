@@ -19,3 +19,10 @@ export const SITE_KEYWORDS = [
 ];
 /** Name of the session cookie the API sets (`apps/api/src/routes/auth.ts`). */
 export const SESSION_COOKIE = 'bdfd_session';
+
+/** Invite to the BDFD server, shown to non-members (build-time `NEXT_PUBLIC_DISCORD_INVITE` overrides it). */
+export const DISCORD_INVITE =
+  process.env.NEXT_PUBLIC_DISCORD_INVITE ||
+  'https://discord.gg/bot-designer-for-discord-official-server-566363823137882154';
+/** Accent color of the site (the logo's purple), for Discord previews and the manifest. */
+export const BRAND_COLOR = '#7c6cf2';

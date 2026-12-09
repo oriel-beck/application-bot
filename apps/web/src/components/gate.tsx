@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { post } from '@/lib/api';
 import type { Me } from '@/lib/types';
+import { DISCORD_INVITE } from '@/lib/site';
 import { Logo } from './icons';
 
 const LOGIN_ERRORS: Record<string, string> = {
@@ -15,11 +16,6 @@ const LOGIN_ERRORS: Record<string, string> = {
   discord: 'Discord did not complete the sign-in. Please try again.',
   cancelled: 'The sign-in was cancelled.'
 };
-
-/** Invite to the BDFD server, shown to non-members (build-time `NEXT_PUBLIC_DISCORD_INVITE` overrides it). */
-export const DISCORD_INVITE =
-  process.env.NEXT_PUBLIC_DISCORD_INVITE ||
-  'https://discord.gg/bot-designer-for-discord-official-server-566363823137882154';
 
 type GateProps =
   | { kind: 'loading' }
