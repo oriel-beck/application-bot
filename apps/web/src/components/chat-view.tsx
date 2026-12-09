@@ -277,7 +277,7 @@ export function ChatView() {
       const apiError = err instanceof ApiError ? err : null;
       setProblem({
         code: apiError?.code ?? 'network',
-        message: apiError?.message ?? 'Could not reach the server.',
+        message: apiError?.message ?? 'Can’t reach the server. Check your connection and try again.',
         resetsAt: (apiError?.details.resetsAt as string | undefined) ?? null
       });
     } finally {
@@ -416,8 +416,8 @@ export function ChatView() {
 function Welcome({ name, onPick, canAsk }: { name: string; onPick: (q: string) => void; canAsk: boolean }) {
   return (
     <div className="welcome">
-      <h2>Hi {name}, what are we building?</h2>
-      <p className="muted">Ask about BDFD functions, commands, variables, slash commands, embeds, anything BDScript.</p>
+      <h2>What are you working on, {name}?</h2>
+      <p className="muted">Ask about a function or a command, or paste code that isn&apos;t working and ask why.</p>
       {canAsk && (
         <div className="examples">
           {EXAMPLES.map((q) => (
@@ -689,7 +689,7 @@ function Composer({
         )}
       </form>
       <p className="composer-note muted small">
-        Type <strong>@</strong> to attach saved code. BDFD AI can make mistakes: test code before you rely on it.
+        Type <strong>@</strong> to attach saved code. BDFD AI gets things wrong sometimes, so test code before you use it.
       </p>
     </div>
   );
@@ -777,7 +777,7 @@ function SaveCodeModal({
           trigger: trigger.trim() || undefined
         });
         onClose();
-        toast('Saved to Saved code.', 'success');
+        toast('Saved. It’s in Saved code.', 'success');
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'name_taken' && err.details.existing) {

@@ -24,7 +24,7 @@ export function useApi<T>(path: string | null) {
     } catch (err) {
       if (signal?.aborted) return;
       if (pathRef.current === current) {
-        setError(err instanceof ApiError ? err : new ApiError(0, 'network', 'Could not reach the server.'));
+        setError(err instanceof ApiError ? err : new ApiError(0, 'network', 'Can’t reach the server. Check your connection and try again.'));
       }
     } finally {
       if (!signal?.aborted && pathRef.current === current) setLoading(false);

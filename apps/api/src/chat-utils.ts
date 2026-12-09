@@ -4,7 +4,7 @@ import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type { ChatTurn } from '@application-bot/bdfd-core/ai/types.js';
 
 export const QUESTION_MAX = 8000;
-export const RESTRICTED_MESSAGE = 'Your account can read its chats and saved code, but cannot ask new questions.';
+export const RESTRICTED_MESSAGE = 'You can read your chats and saved code, but you can’t ask new questions.';
 export const HISTORY_TURNS = 20;
 const TITLE_MAX = 60;
 
@@ -87,7 +87,7 @@ export function classifyFailure(err: unknown, aborted: boolean): { code: Failure
   if (err instanceof BdscriptValidationError) {
     return {
       code: 'validation',
-      message: 'The model could not write code that passed the BDScript checks. Try rephrasing, or another model.'
+      message: 'The model kept writing code that doesn’t work in BDFD. Try rephrasing the question or picking another model.'
     };
   }
   if (err instanceof EmptyAnswerError) {
@@ -95,7 +95,7 @@ export function classifyFailure(err: unknown, aborted: boolean): { code: Failure
   }
   if (err instanceof OpenAI.APIError) {
     if (err.status === 402 || err.status === 403) {
-      return { code: 'provider_refused', message: 'The AI provider is unavailable right now. Please try again later.' };
+      return { code: 'provider_refused', message: 'The AI provider isn’t responding. Try again in a few minutes.' };
     }
     if (err.status === 429) {
       return {
@@ -104,5 +104,5 @@ export function classifyFailure(err: unknown, aborted: boolean): { code: Failure
       };
     }
   }
-  return { code: 'failed', message: 'Something went wrong while answering. Please try again.' };
+  return { code: 'failed', message: 'Something broke while answering. Try again.' };
 }

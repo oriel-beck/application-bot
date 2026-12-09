@@ -47,7 +47,6 @@ const STRUCTURED_DATA = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       featureList: [
         'Answers about Bot Designer For Discord, based on the BDFD wiki',
-        'BDScript code checked against the BDFD function list',
         'BDScript checker and simulator',
         'Saved code with versions'
       ]

@@ -14,7 +14,7 @@ export const FEEDBACK_REASONS: { value: FeedbackReason; label: string }[] = [
   { value: 'other', label: 'Something else' }
 ];
 
-const SHARED_NOTE = 'Rating an answer shares it and your question with the BDFD AI team, to improve the answers.';
+const SHARED_NOTE = 'If you rate an answer, the BDFD AI team can read it and your question. That’s how the answers get better.';
 
 /** Thumbs up/down under an answer. Down asks what went wrong (optional). Clicking a chosen thumb removes it. */
 export function AnswerFeedback({ message }: { message: Message }) {

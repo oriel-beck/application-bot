@@ -28,7 +28,7 @@ export function CodeTools({ code }: { code: string }) {
         setResult({ kind, result: await post<SimResult>('/api/simulate', { code, args }) });
       }
     } catch (err) {
-      setResult({ kind: 'error', message: err instanceof ApiError ? err.message : 'Could not reach the server.' });
+      setResult({ kind: 'error', message: err instanceof ApiError ? err.message : 'Can’t reach the server. Check your connection and try again.' });
     } finally {
       setBusy(null);
     }

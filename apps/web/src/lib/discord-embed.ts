@@ -37,12 +37,12 @@ function card(heading: string, body: string, rest: DiscordComponent[]): Componen
 const openSite = linkButton('Open BDFD AI', `${SITE_URL}/`);
 
 export const COMPONENT_EMBEDS = {
-  home: card('BDFD AI', 'Stuck on a command? Ask the AI that knows **Bot Designer For Discord** inside out.', [
+  home: card('BDFD AI', 'Stuck on a **Bot Designer For Discord** command? Ask here.', [
     text(
       [
-        '- Ask anything about BDFD, in your own words',
-        '- Get code you can paste straight into your bot',
-        '- Pick up your chats and saved code any time'
+        '- Answers are based on the BDFD wiki and link the pages they used',
+        '- Check and simulate your own BDScript',
+        '- Chats and saved code are still there next time'
       ].join('\n')
     ),
     buttons(openSite, ...(DISCORD_INVITE ? [linkButton('Join the BDFD server', DISCORD_INVITE)] : []))
@@ -60,7 +60,7 @@ export const COMPONENT_EMBEDS = {
   ]),
   terms: card(
     'Terms of Service',
-    'The rules for using BDFD AI, the AI coding assistant for Bot Designer For Discord.',
+    'The rules for using BDFD AI.',
     [
       text(
         [

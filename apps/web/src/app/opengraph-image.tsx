@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { LOGO_BRACKETS, LOGO_BRACKET_WIDTH, LOGO_GRADIENT, LOGO_SPARK } from '@/lib/logo';
 import { SITE_NAME } from '@/lib/site';
 
-export const alt = 'BDFD AI: AI coding assistant for Bot Designer For Discord';
+export const alt = 'BDFD AI: ask anything about Bot Designer For Discord';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -17,7 +17,7 @@ export default function OpengraphImage() {
         flexDirection: 'column',
         justifyContent: 'center',
         padding: '80px',
-        background: 'linear-gradient(135deg, #16161b 0%, #232038 100%)',
+        background: '#16161b',
         color: '#f4f3f8',
         fontFamily: 'sans-serif'
       }}
@@ -27,12 +27,12 @@ export default function OpengraphImage() {
         <div style={{ fontSize: 80, fontWeight: 700, letterSpacing: '-0.02em' }}>{SITE_NAME}</div>
       </div>
       <div style={{ marginTop: 48, fontSize: 46, fontWeight: 600, lineHeight: 1.2, maxWidth: 1000 }}>
-        Your Bot Designer For Discord coding assistant
+        Stuck on a BDFD command? Ask here.
       </div>
       <div style={{ marginTop: 24, fontSize: 30, color: '#a9a6bd', lineHeight: 1.35, maxWidth: 1000 }}>
-        Ask anything about BDFD and get code you can use right away.
+        Answers based on the BDFD wiki, with code for your bot.
       </div>
-      <div style={{ marginTop: 'auto', fontSize: 28, color: '#7c6cf2', fontWeight: 600 }}>bdfd-ai.com</div>
+      <div style={{ marginTop: 'auto', fontSize: 28, color: '#a9a6bd', fontWeight: 500 }}>bdfd-ai.com</div>
     </div>,
     size
   );

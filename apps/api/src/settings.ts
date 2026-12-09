@@ -37,7 +37,7 @@ export const SETTING_KEYS = Object.keys(SETTINGS_SCHEMAS) as SettingKey[];
 
 export function defaultSettings(config: Config): Settings {
   return {
-    maintenance: { enabled: false, message: 'The site is down for maintenance. Please check back soon.' },
+    maintenance: { enabled: false, message: 'BDFD AI is down for maintenance. Check back in a bit.' },
     models: {
       defaultModel: config.DEFAULT_MODEL,
       recommended: config.RECOMMENDED_MODELS,

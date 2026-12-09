@@ -51,7 +51,7 @@ export function currentUser(request: FastifyRequest): UserRow {
 export function requireScope(request: FastifyRequest, ...anyOf: Scope[]): Scope[] {
   const scopes = request.access?.scopes ?? [];
   if (!anyOf.some((scope) => scopes.includes(scope))) {
-    throw new HttpError(403, 'missing_scope', 'You do not have permission to do this.', { required: anyOf });
+    throw new HttpError(403, 'missing_scope', 'You don’t have permission to do that.', { required: anyOf });
   }
   return scopes;
 }

@@ -161,7 +161,7 @@ export const chatRoutes =
         throw new HttpError(
           429,
           'limit_reached',
-          `You have reached your ${limits.window === 'session' ? '5-hour' : 'weekly'} limit.`,
+          `You’ve used up your ${limits.window === 'session' ? '5-hour' : 'weekly'} limit.`,
           {
             window: limits.window,
             resetsAt: limits.resetsAt
@@ -175,7 +175,7 @@ export const chatRoutes =
           message: `The site spent its $${(await deps.settings.get('limits')).dailyCapUsd} daily cap; questions are refused until 00:00 UTC.`,
           priority: 'high'
         });
-        throw new HttpError(503, 'daily_cap', 'The site has reached its usage for today. Please come back tomorrow.');
+        throw new HttpError(503, 'daily_cap', 'The site has used up today’s budget. Questions open again at 00:00 UTC.');
       }
       if (!deps.rag.isReady)
         throw new HttpError(503, 'unavailable', 'The assistant is starting up. Try again in a minute.');

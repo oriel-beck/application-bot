@@ -1,9 +1,9 @@
 /** Public facts about the site, for metadata, the sitemap and structured data. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://bdfd-ai.com').replace(/\/$/, '');
 export const SITE_NAME = 'BDFD AI';
-export const SITE_TITLE = 'BDFD AI: AI coding assistant for Bot Designer For Discord';
+export const SITE_TITLE = 'BDFD AI: ask anything about Bot Designer For Discord';
 export const SITE_DESCRIPTION =
-  'Stuck on a Bot Designer For Discord command? Ask BDFD AI anything about BDFD and get code you can paste straight into your bot. Free for members of the BDFD Discord server.';
+  'Ask about Bot Designer For Discord and get answers based on the BDFD wiki, with code for your commands. Free for members of the BDFD Discord server.';
 export const SITE_KEYWORDS = [
   'BDFD',
   'Bot Designer For Discord',

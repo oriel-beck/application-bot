@@ -12,9 +12,9 @@ const LOGIN_ERRORS: Record<string, string> = {
   blocked_user: 'Your access to this site was removed.',
   blocked_role: 'One of your roles in the BDFD server does not have access to this site.',
   no_allowed_role: 'This site is currently limited to members with certain roles in the BDFD server.',
-  state: 'The sign-in expired or was started in another tab. Please try again.',
-  discord: 'Discord did not complete the sign-in. Please try again.',
-  cancelled: 'The sign-in was cancelled.'
+  state: 'That sign-in expired, or you started it in another tab. Try again.',
+  discord: 'Discord didn’t finish the sign-in. Try again.',
+  cancelled: 'You cancelled the sign-in.'
 };
 
 type GateProps =
@@ -111,7 +111,7 @@ function Landing() {
     const params = new URLSearchParams(window.location.search);
     const error = params.get('login_error');
     if (error) {
-      setLoginError({ code: error, message: LOGIN_ERRORS[error] ?? 'The sign-in failed. Please try again.' });
+      setLoginError({ code: error, message: LOGIN_ERRORS[error] ?? 'Sign-in failed. Try again.' });
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
@@ -127,42 +127,47 @@ function Landing() {
         </a>
       </header>
       <main className="landing-main">
-        <h1>
-          Your BDFD coding assistant,
-          <br />
-          right in the browser.
-        </h1>
-        <p className="lead">
-          Ask anything about Bot Designer For Discord. Answers are grounded in the BDFD wiki, and BDScript code is
-          checked against the real function list before you see it.
-        </p>
-        {loginError && <div className="notice error">{loginError.message}</div>}
-        {loginError?.code === 'not_member' && DISCORD_INVITE && (
-          <a className="btn large" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
-            Join the BDFD server
-          </a>
-        )}
-        <a className="btn primary large discord" href="/api/auth/login">
-          <DiscordMark /> Sign in with Discord
-        </a>
-        <p className="muted small">Free for members of the BDFD Discord server.</p>
-        <h2 className="sr-only">Features</h2>
-        <div className="features">
-          <Feature
-            title="Checked code"
-            text="Every BDScript snippet is validated and repaired before it reaches you."
-          />
-          <Feature
-            title="Your chats, saved"
-            text="Chats save automatically, and your support-post answers from Discord show up here too."
-          />
-          <Feature title="Saved code" text="Keep the code you like, with a version for every change." />
-          <Feature
-            title="Try it out"
-            text="Check code for errors or run it in the simulator to see what your bot would reply."
-          />
-        </div>
-        <section className="faq" aria-labelledby="faq-title">
+        <section className="landing-hero">
+          <h1>Stuck on a BDFD command? Ask here.</h1>
+          <p className="lead">
+            Ask how to build something, what a function does or why your code won&apos;t run, the same way you&apos;d ask
+            in a support post. You don&apos;t have to wait for someone to be online.
+          </p>
+          {loginError && <div className="notice error">{loginError.message}</div>}
+          <div className="landing-actions">
+            {loginError?.code === 'not_member' && DISCORD_INVITE && (
+              <a className="btn large" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+                Join the BDFD server
+              </a>
+            )}
+            <a className="btn primary large discord" href="/api/auth/login">
+              <DiscordMark /> Sign in with Discord
+            </a>
+          </div>
+          <p className="muted small">Free if you&apos;re in the BDFD Discord server.</p>
+        </section>
+        <section className="landing-section" aria-labelledby="features-title">
+          <h2 id="features-title">What it does</h2>
+          <dl className="features">
+            <Feature
+              title="Points you to the wiki"
+              text="Answers are based on the BDFD wiki and link the pages they used, so you can read more."
+            />
+            <Feature
+              title="Keeps your chats"
+              text="Chats save as you go. Mention the bot in a support post on Discord and that conversation lands here too, so you can carry on."
+            />
+            <Feature
+              title="Saves code with history"
+              text="Keep a command you like. Each edit is a new version you can go back to."
+            />
+            <Feature
+              title="Runs BDScript for you"
+              text="Paste any code to find errors, or simulate it to see what your bot would reply."
+            />
+          </dl>
+        </section>
+        <section className="landing-section faq" aria-labelledby="faq-title">
           <h2 id="faq-title">Questions</h2>
           {FAQ.map((item) => (
             <div className="faq-item" key={item.q}>
@@ -183,27 +188,23 @@ function Landing() {
 const FAQ = [
   {
     q: 'What is BDFD AI?',
-    a: 'An AI assistant for Bot Designer For Discord (BDFD). Ask how to build a command, what a BDScript function does or why your code doesn’t work. Answers are based on the BDFD wiki and the official function list, and link the wiki pages they used.'
-  },
-  {
-    q: 'How is the code checked?',
-    a: 'Every BDScript block in an answer is parsed and checked against the real BDFD function list: function names, arguments and brackets. Problems go back to the AI to fix before you see the answer. You can also check your own code, or run it in the simulator to see what your bot would reply.'
+    a: 'A chat for Bot Designer For Discord questions, answered by AI. You can pick which model answers, from a short list of recommended ones or any model on OpenRouter.'
   },
   {
     q: 'Who can use it, and does it cost anything?',
-    a: 'Anyone in the BDFD Discord server: sign in with Discord. It’s free, with a usage limit every few hours and every week so everyone gets a fair share. The site only reads your Discord username and avatar, and checks that you are in the server.'
+    a: 'Anyone in the BDFD Discord server. Sign in with Discord. It’s free, with a limit that resets every 5 hours and another that resets weekly, so one person can’t use up the budget. All the site gets from Discord is your username and avatar, plus whether you’re in the server.'
   },
   {
     q: 'Is it the same AI as the bot in the BDFD server?',
-    a: 'Yes. Mention the bot in a support post to get an answer there; those answers show up in your chats here, where you can continue them.'
+    a: 'Yes. Mention the bot in a support post and it answers there. Those conversations also show up in your chats here.'
   }
 ];
 
 function Feature({ title, text }: { title: string; text: string }) {
   return (
     <div className="feature">
-      <h3>{title}</h3>
-      <p>{text}</p>
+      <dt>{title}</dt>
+      <dd>{text}</dd>
     </div>
   );
 }
