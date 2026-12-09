@@ -1,8 +1,13 @@
 # VPS shared services
 
-The VPS (`ssh bothost`) runs application-bot (`docker-compose.infra.yml` at the repo root) on
-top of these shared services. Each folder is its own compose project; run them from the
-checkout on the VPS (`/root/infra` until this folder is on the deployed branch).
+The VPS (`ssh bothost`) runs application-bot (checkout `/root/bdfd-bot`, `docker-compose.infra.yml`
+at the repo root) on top of these shared services. Each folder is its own compose project and this
+folder is their source. Postgres, edge and portainer still run from older copies in
+`/root/infra/<folder>` (the same files plus the `.env`): edit here, copy the change there and run
+`docker compose up -d` in that folder. Redis was started from `/root/ai-bot/deploy/redis`, which no
+longer exists; manage it from `deploy/vps/redis` in the checkout. The compose project names match
+(`ai-bot-*`), so a service can move here with `docker compose down` there and `up -d` here (its
+volume is kept; copy its `.env` first).
 
 | Folder       | Container             | What                                                                                                                                               |
 | ------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

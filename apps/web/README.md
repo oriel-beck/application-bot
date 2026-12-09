@@ -6,17 +6,18 @@ against the API (`apps/api`) on the same origin. The edge Caddy (`deploy/vps/edg
 
 ## Pages
 
-| Route                | What                                                                                                                             |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                  | Signed out: landing page with “Sign in with Discord” (`/api/auth/login`) and the `?login_error=` messages. Signed in: a new chat |
-| `/c/:id`             | A chat: streamed answers (status, stop), model picker, code blocks with Copy/Save, wiki sources, chats imported from Discord     |
-| `/code`, `/code/:id` | Saved code: versions, edit (a save is a new version), rename, delete, check and simulate                                         |
-| `/tools`             | Check & simulate any BDScript                                                                                                    |
-| `/admin/*`           | Admin pages; each tab needs its scopes (see `apps/api/README.md`)                                                                |
-| `/terms`, `/privacy` | Public legal pages                                                                                                               |
+| Route                | What                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                  | Signed out: landing page with “Sign in with Discord” (`/api/auth/login`) and the `?login_error=` messages. Signed in: a new chat                                                                       |
+| `/c/:id`             | A chat: streamed answers (status, stop), model picker, saved code attached with @, code blocks with Copy/Save (name and trigger), wiki sources, thumbs up/down on answers, chats imported from Discord |
+| `/code`, `/code/:id` | Saved code: Import command (name, trigger, code), versions and revert, edit (a save is a new version), rename, trigger, check and simulate, trash (restore, delete for good)                           |
+| `/tools`             | Check & simulate any BDScript                                                                                                                                                                          |
+| `/admin/*`           | Admin pages: Overview, Settings, Roles, Accounts, Admins, Feedback (rated answers to review), Audit log; each tab needs its scopes (see `apps/api/README.md`)                                          |
+| `/terms`, `/privacy` | Public legal pages                                                                                                                                                                                     |
 
 - `src/components/session.tsx` loads `/api/me` and shows the sign-in, no-access or maintenance screen (`gate.tsx`) instead of the app.
 - The chat (`chat-view.tsx`) lives in the `(chat)` **layout**, not a page, so a new chat keeps streaming when its URL changes from `/` to `/c/:id`.
+- The chat list in the sidebar (`shell.tsx`) groups pinned chats first. Answer ratings are `components/feedback.tsx`; the import and save dialogs are `import-code.tsx` and `SaveCodeModal` in `chat-view.tsx`.
 - `src/lib/api.ts` is the API client, including the server-sent-events reader for answers. `src/lib/types.ts` mirrors the API's response shapes: change both together.
 - Styles are one plain stylesheet, `src/app/globals.css` (dark by default, light with the system setting).
 - The web app's dependencies stay in `apps/web/node_modules` (`installConfig.hoistingLimits`), so the bot and API images don't carry Next.js.
@@ -25,7 +26,7 @@ against the API (`apps/api`) on the same origin. The edge Caddy (`deploy/vps/edg
 
 ```sh
 yarn build:web                       # from the repo root
-cd apps/web && API_ORIGIN=http://127.0.0.1:3001 yarn dev   # dev server on :3000, /api proxied to a local API
+cd apps/web && yarn dev             # dev server on :3000, /api proxied to API_ORIGIN (default http://127.0.0.1:3001)
 ```
 
 In development `next.config.ts` rewrites `/api/*` to `API_ORIGIN`; in production Caddy does it. The Discord

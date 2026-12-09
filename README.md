@@ -6,13 +6,14 @@ Hopefully v5 will be stateless...
 
 Yarn workspaces monorepo:
 
-- `apps/bot/` — the Discord bot (`src/`, `drizzle/`, `Dockerfile`).
+- `apps/bot/` — the Discord bot (`src/`, `drizzle/`, `Dockerfile`). Its AI answers go through OpenRouter, like the website.
 - `apps/api/` — the BDFD AI website's API (`apps/api/README.md`); image `ghcr.io/oriel-beck/application-bot-api`.
 - `apps/web/` — the BDFD AI website's frontend, https://bdfd-ai.com (Next.js, `apps/web/README.md`); image `ghcr.io/oriel-beck/application-bot-web`.
-- `packages/bdfd-core/` — the BDFD AI core (RAG answer loop, BDScript validator and simulator, wiki/function indexes, ingest), shared by the bot and the API.
+- `packages/bdfd-core/` — the BDFD AI core (RAG answer loop, OpenRouter client and default model, BDScript validator and simulator, wiki/function indexes, ingest), shared by the bot and the API.
+- `packages/db/` — the database tables of both apps (`bot-schema.ts`, `web-schema.ts`) and the website access rules store used by `/ai-access` and the admin pages.
 - Repo root — compose files, `json/`, `config.json`, `.env`, shared tooling config.
 
-From the root: `yarn install`, `yarn build`, `yarn typecheck`, `yarn test`, `yarn lint`.
+From the root: `yarn install`, `yarn build`, `yarn typecheck`, `yarn test`, `yarn lint`. Build single apps with `yarn build:bot`, `yarn build:api`, `yarn build:web` (not `yarn workspace … build`: `swc` is a root dependency).
 
 ## Requirements
 
@@ -115,9 +116,9 @@ Optional channel keys may be omitted: `variable_guides`, `limiter_guides`, `faq`
 
 `docker compose up` runs a **validate** service first. Missing or invalid `config.json`, `.env`, or question JSON aborts the stack.
 
-## Image (GitHub Packages)
+## Images (GitHub Packages)
 
-The bot image is published to GitHub Container Registry as [`ghcr.io/oriel-beck/application-bot`](https://github.com/oriel-beck/application-bot/pkgs/container/application-bot).
+Three images are published to GitHub Container Registry: the bot [`ghcr.io/oriel-beck/application-bot`](https://github.com/oriel-beck/application-bot/pkgs/container/application-bot), the website API `ghcr.io/oriel-beck/application-bot-api` and the frontend `ghcr.io/oriel-beck/application-bot-web` (overrides `APPBOT_API_IMAGE`, `APPBOT_WEB_IMAGE`).
 
 Pushes to `v4` / `main` and version tags (`v1.2.3`) build and push via [`.github/workflows/publish-image.yml`](.github/workflows/publish-image.yml). Tags include `latest`, the branch name, and the git SHA.
 
@@ -150,13 +151,18 @@ docker compose up --build
 
 ### VPS / shared infra (uses existing Postgres + Redis)
 
-1. Ensure the shared infra stack is running on the VPS (`postgres` and `redis` reachable on network `infra`).
-2. Start with:
+1. Ensure the shared services are running on the VPS (`postgres` and `redis` on network `infra`, the edge Caddy on network `edge`; see `deploy/vps/README.md`).
+2. Put the website API's settings in `.env.api` (from `.env.api.example`).
+3. Build from the checkout and start the bot, API and website (`web` profile):
 
 ```bash
-docker compose -f docker-compose.infra.yml pull
-docker compose -f docker-compose.infra.yml up -d
+git pull --ff-only
+docker compose -f docker-compose.infra.yml --profile web build appbot api web
+docker compose -f docker-compose.infra.yml --profile web up -d appbot api web
 ```
+
+The bot and the API run their database migrations at startup. Back up the `web` schema before deploying an API migration:
+`docker exec ai-bot-postgres pg_dump -U bot -d appbot -n web | gzip > /root/backups/appbot-web-$(date +%Y%m%d-%H%M).sql.gz`.
 
 ### BDFD AI data (Chroma)
 
