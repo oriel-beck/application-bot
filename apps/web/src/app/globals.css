@@ -246,6 +246,10 @@ textarea.code,
   background: var(--bg-hover);
   color: var(--text);
 }
+.icon-btn.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 .icon-btn.tiny {
   width: 24px;
   height: 24px;
@@ -1812,6 +1816,23 @@ pre.plain {
 }
 .split > * {
   min-width: 0;
+}
+.code-editable {
+  cursor: text;
+  border-radius: var(--radius);
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.12s;
+}
+.code-editable:hover,
+.code-editable:focus-visible {
+  outline-color: var(--border-strong);
+}
+.code-editable:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.code-editable .markdown > :last-child {
+  margin-bottom: 0;
 }
 .editor {
   min-height: 300px;

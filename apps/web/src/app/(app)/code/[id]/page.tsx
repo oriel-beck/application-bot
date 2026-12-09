@@ -54,6 +54,11 @@ export default function ArtifactPage() {
   const latest = versions[0];
   const isBdscript = ['bdscript', 'bds', 'bdfd', ''].includes(artifact.language);
 
+  const startEditing = () => {
+    setDraft(version?.code ?? '');
+    setEditing(true);
+  };
+
   const saveVersion = async () => {
     setSaving(true);
     try {
@@ -82,12 +87,12 @@ export default function ArtifactPage() {
             <h1>{artifact.title}</h1>
             <Badge>{artifact.language}</Badge>
           </div>
-          <div className="row">
-            <button className="btn ghost" onClick={() => setRenaming(true)}>
-              <EditIcon size={15} /> Rename
+          <div className="row" style={{ gap: 2 }}>
+            <button className="icon-btn" onClick={() => setRenaming(true)} title="Rename" aria-label="Rename">
+              <EditIcon size={17} />
             </button>
-            <button className="btn ghost" onClick={() => setDeleting(true)}>
-              <TrashIcon size={15} /> Delete
+            <button className="icon-btn danger" onClick={() => setDeleting(true)} title="Delete" aria-label="Delete">
+              <TrashIcon size={17} />
             </button>
           </div>
         </div>
@@ -119,17 +124,7 @@ export default function ArtifactPage() {
                   }))}
                 />
               </div>
-              {!editing && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setDraft(version?.code ?? '');
-                    setEditing(true);
-                  }}
-                >
-                  <EditIcon size={15} /> Edit
-                </button>
-              )}
+              {!editing && <span className="muted small">Click the code to edit it</span>}
             </div>
             {version?.note && !editing && (
               <p className="muted small" style={{ margin: 0 }}>
@@ -177,7 +172,26 @@ export default function ArtifactPage() {
                 </div>
               </div>
             ) : (
-              <Markdown text={fenced(version?.code ?? '', artifact.language || 'bdscript')} />
+              <div
+                className="code-editable"
+                tabIndex={0}
+                aria-label="Edit the code"
+                title="Click to edit"
+                onClick={(e) => {
+                  // Leave the code block's own buttons (Copy) alone, and let people select text.
+                  if ((e.target as HTMLElement).closest('button, a')) return;
+                  if (window.getSelection()?.toString()) return;
+                  startEditing();
+                }}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    startEditing();
+                  }
+                }}
+              >
+                <Markdown text={fenced(version?.code ?? '', artifact.language || 'bdscript')} />
+              </div>
             )}
           </div>
           <div>
