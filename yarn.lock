@@ -10,6 +10,7 @@ __metadata:
   resolution: "@application-bot/api@workspace:apps/api"
   dependencies:
     "@application-bot/bdfd-core": "workspace:^"
+    "@application-bot/db": "workspace:^"
     "@fastify/cookie": ^11.1.5
     "@types/pg": ^8.23.1
     drizzle-kit: ^0.31.11
@@ -36,6 +37,7 @@ __metadata:
   resolution: "@application-bot/bot@workspace:apps/bot"
   dependencies:
     "@application-bot/bdfd-core": "workspace:^"
+    "@application-bot/db": "workspace:^"
     "@sapphire/decorators": ^6.2.0
     "@sapphire/framework": ^5.5.1
     "@sapphire/plugin-subcommands": ^7.0.1
@@ -48,6 +50,14 @@ __metadata:
     openai: ^7.47.0
     pg: ^8.23.1
     postgres: ^4.0.0
+  languageName: unknown
+  linkType: soft
+
+"@application-bot/db@workspace:^, @application-bot/db@workspace:packages/db":
+  version: 0.0.0-use.local
+  resolution: "@application-bot/db@workspace:packages/db"
+  dependencies:
+    drizzle-orm: ^0.45.4
   languageName: unknown
   linkType: soft
 

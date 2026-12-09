@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
 import type { Db } from './db/index.js';
-import { aiExchangeLog } from './db/bot-tables.js';
-import { chats, importedExchanges, messages } from './db/schema.js';
+import { aiExchangeLogTable as aiExchangeLog } from '@application-bot/db/bot-schema.js';
+import { chats, importedExchanges, messages } from '@application-bot/db/web-schema.js';
 
 export interface LoggedExchange {
   id: string;

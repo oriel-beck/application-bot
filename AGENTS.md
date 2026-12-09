@@ -16,16 +16,18 @@ The bot is oriented around **guild applications** (questions/answers, staff deci
 
 Yarn workspaces (`package.json` `workspaces`):
 
-| Workspace                    | Path                  | What                                                                                                                                                                                                                                                                   |
-| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@application-bot/bot`       | `apps/bot/`           | The Discord bot (everything below). **Paths in this file and in `docs/module-map/` such as `src/…`, `drizzle/`, `.swcrc` are relative to `apps/bot/`.**                                                                                                                |
-| `@application-bot/bdfd-core` | `packages/bdfd-core/` | The BDFD AI core, shared with the web API: `src/ai/` (RAG answer loop, BDScript parser/validator, function and wiki indexes, ingest, Chroma/OpenAI clients) and `src/sim/` (the BDScript interpreter behind `/simulate`). No Discord, Sapphire or `container` imports. |
-| `@application-bot/api`       | `apps/api/`           | The BDFD AI website's HTTP API (Fastify): Discord login, chats with streamed answers, saved code, usage limits, `/ai-access` rules. See `apps/api/README.md`.                                                                                                          |
-| `@application-bot/web`       | `apps/web/`           | The BDFD AI website's frontend (Next.js) at https://bdfd-ai.com: chat, saved code, tools, admin pages, legal pages. See `apps/web/README.md`.                                                                                                                          |
+| Workspace                    | Path                  | What                                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@application-bot/bot`       | `apps/bot/`           | The Discord bot (everything below). **Paths in this file and in `docs/module-map/` such as `src/…`, `drizzle/`, `.swcrc` are relative to `apps/bot/`.**                                                                                                                                                   |
+| `@application-bot/bdfd-core` | `packages/bdfd-core/` | The BDFD AI core, shared with the web API: `src/ai/` (RAG answer loop, BDScript parser/validator, function and wiki indexes, ingest, Chroma/OpenAI clients) and `src/sim/` (the BDScript interpreter behind `/simulate`). No Discord, Sapphire or `container` imports.                                    |
+| `@application-bot/db`        | `packages/db/`        | Database tables of both apps: `src/bot-schema.ts` (the bot's `public` tables, migrations in `apps/bot/drizzle`) and `src/web-schema.ts` (the API's `web` tables, migrations in `apps/api/drizzle`), plus `src/access-rules.ts`, the website access rules store `/ai-access` and the admin pages both use. |
+| `@application-bot/api`       | `apps/api/`           | The BDFD AI website's HTTP API (Fastify): Discord login, chats with streamed answers, saved code, usage limits, `/ai-access` rules. See `apps/api/README.md`.                                                                                                                                             |
+| `@application-bot/web`       | `apps/web/`           | The BDFD AI website's frontend (Next.js) at https://bdfd-ai.com: chat, saved code, tools, admin pages, legal pages. See `apps/web/README.md`.                                                                                                                                                             |
 
 - **Importing the core:** `@application-bot/bdfd-core/ai/<file>.js` or `@application-bot/bdfd-core/sim/<file>.js`. Its `exports` map sends `types` to `src/*.ts` (so typecheck needs no build) and runtime imports to the built `dist/*.js`. Vitest aliases the package to `src/` (`vitest.config.ts`).
 - **Bot-side AI glue** stays in `apps/bot/src/lib/bdfd-ai/` (`process-request`, `response-utils`, `channel-utils`, `ai-command-access`, `cleanup-channel`, `history`, `reingest`, `bdfd-ai-register`): anything that touches Discord, Sapphire, `container`, Redis or Postgres. Keep the core free of those.
-- **The API reads and writes bot tables** (`ai_access_*` from its admin pages, `ai_exchange_log`): their definitions are copied in `apps/api/src/db/bot-tables.ts`. Change them in `apps/bot/src/schema.ts` (+ a bot migration) **and** that copy. The API's own tables are in the `web` Postgres schema, with migrations in `apps/api/drizzle`.
+- **One definition per table:** both apps import their tables from `@application-bot/db` (`bot-schema.js`, `web-schema.js`). A change to `bot-schema.ts` needs a bot migration (`cd apps/bot && npx drizzle-kit generate`), one to `web-schema.ts` an API migration (`cd apps/api && …`).
+- **Website access rules** (`ai_access_*`) change only through `AccessRulesStore` (`@application-bot/db/access-rules.js`): it checks limits, invalidates the API's access cache and writes the audit log, for `/ai-access` and the admin pages alike.
 - **Builds:** `swc` is a root dev dependency, so build workspaces through root scripts (`yarn build`, `yarn build:bot`, `yarn build:api`), not `yarn workspace … build`.
 - **Repo root** keeps what deployments use: the compose files, `json/` (bind-mounted), `config.json`, `.env` (+ `.env.api` for the API), plus the shared tooling config (`eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `tsconfig.base.json`).
 
@@ -55,7 +57,7 @@ Config is read asynchronously in `register.ts` and assigned to `container.config
 
 ## Database
 
-- **Schema:** `src/schema.ts` — Drizzle tables/enums (applications, blacklist, settings, questions, transcript/messages, etc.).
+- **Schema:** `packages/db/src/bot-schema.ts` (import `@application-bot/db/bot-schema.js`) — Drizzle tables/enums (applications, blacklist, settings, questions, transcript/messages, etc.).
 - **Migrations:** `drizzle/*.sql` + `drizzle/meta/`; config in `drizzle.config.ts` uses `DATABASE_URL` (host `postgres` in Docker).
 - **Runtime DB handle:** `container.drizzle` (declared in `db-register.ts` module augmentation).
 
@@ -110,12 +112,12 @@ Global preconditions (e.g. `StaffOnly`, `OwnerOnly`, `ModOnly`, `RequiredRole`, 
 ## Build, run, and tooling
 
 - **Install:** Yarn workspaces, from the repo root (see `package.json`, `.yarnrc.yml`).
-- **Compile:** `yarn build` (root) builds `packages/bdfd-core` then `apps/bot`, each with SWC `src` → `dist` per its own `.swcrc`.
+- **Compile:** `yarn build` (root) builds `packages/bdfd-core` and `packages/db`, then `apps/bot`, each with SWC `src` → `dist` per its own `.swcrc`.
 - **Typecheck:** `yarn typecheck` (root) runs `tsc --noEmit` for the core and the bot. Shared compiler options are in `tsconfig.base.json`.
 - **Lint / format:** `yarn lint` / `yarn lint:fix` (ESLint flat config in `eslint.config.js`); `yarn format` / `yarn format:check` (Prettier).
 - **Test:** `yarn test` (Vitest, one-shot) / `yarn test:watch`. Test files are colocated as `<module>.test.ts` next to the module they cover (e.g. `bdscript-validation.test.ts`) and excluded from the SWC build output (each `.swcrc` `exclude`) so they never ship in the production image. **Rule: new non-trivial pure logic (parsers, validators, formatters — anything with real edge cases) gets unit tests in the same change that introduces it.** CI (`.github/workflows/test.yml`) runs typecheck, lint, format-check, tests, and build on every push/PR to `main`/`v4`.
 - **Docker:** Compose files pull `ghcr.io/oriel-beck/application-bot` from GitHub Container Registry (GitHub Packages). Use `docker compose pull` then `up -d` to run the published image, or `docker compose up --build` to compile from this tree. The image is built from the **repo root** with `apps/bot/Dockerfile` (it needs the core package); inside it the layout is unchanged (`/app/src`, `/app/json`, `/app/drizzle`). When a workspace is added, copy its `package.json` into the Dockerfile's install stage, or `yarn install --immutable` fails. CI publishes on push to `v4`/`main` and `v*.*.*` tags (`.github/workflows/publish-image.yml`). A `validate` service runs first and fails `up` if `config.json`, required env vars, or question JSON are invalid. `config.json` is bind-mounted at runtime and must not be copied into the image.
-- **Drizzle CLI:** `drizzle-kit` in the bot's devDependencies; run it from `apps/bot/` (`drizzle.config.ts` points at `./src/schema.ts`).
+- **Drizzle CLI:** `drizzle-kit` in the bot's devDependencies; run it from `apps/bot/` (`drizzle.config.ts` points at `packages/db/src/bot-schema.ts`).
 
 ## JSON assets
 
@@ -126,7 +128,7 @@ Global preconditions (e.g. `StaffOnly`, `OwnerOnly`, `ModOnly`, `RequiredRole`, 
 ## Conventions for edits (agent checklist)
 
 1. **New module:** create `src/modules/<module>/` with Sapphire pieces + optional `managers/` default export extending `BaseManager` with a **unique** `name`; add module string to **`src/index.ts`** `enabledModules`; extend **`src/augments.d.ts`** if a manager is added.
-2. **DB change:** edit **`src/schema.ts`**, generate/author migrations under **`drizzle/`**, keep **`drizzle/meta/_journal.json`** consistent with project practice.
+2. **DB change:** edit **`packages/db/src/bot-schema.ts`**, generate/author migrations under **`drizzle/`**, keep **`drizzle/meta/_journal.json`** consistent with project practice.
 3. **New slash command:** place under the right module’s `commands/`, use existing commands as templates (`ApplyOptions`, preconditions, `registerApplicationCommands`).
 4. **Buttons/modals/selects:** prefer **constants** in `src/lib/constants/custom-ids.ts` — colon-delimited ids; reuse **`ForumCustomIDs`** / **`ShareCustomIDs`** when touching those modules (or module-local constants if a pattern truly diverges).
 5. **Staff/guild assumptions:** respect **`container.config`** shape from `config.d.ts` — IDs are strings in config; code often uses `BigInt()` where Discord snowflakes are required.

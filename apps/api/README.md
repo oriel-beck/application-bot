@@ -106,6 +106,6 @@ docker compose -f docker-compose.infra.yml --profile web up -d api   # VPS (netw
 docker compose --profile web up -d api                               # local stack, port 127.0.0.1:3001
 ```
 
-Migrations (`apps/api/drizzle`, Postgres schema `web`) run at startup. After changing `src/db/schema.ts`: `cd apps/api && DATABASE_URL=… npx drizzle-kit generate --name <name>`. The first migration's `CREATE SCHEMA` was edited to `IF NOT EXISTS` (the migrator creates `web` for its own table first); do the same if drizzle-kit ever emits it again.
+Migrations (`apps/api/drizzle`, Postgres schema `web`) run at startup. After changing `packages/db/src/web-schema.ts`: `cd apps/api && DATABASE_URL=… npx drizzle-kit generate --name <name>`. The first migration's `CREATE SCHEMA` was edited to `IF NOT EXISTS` (the migrator creates `web` for its own table first); do the same if drizzle-kit ever emits it again.
 
 Local development: `yarn build:api`, then `node apps/api/dist/index.js` from the repo root (it reads `json/bdscript-functions.json` from the working directory, or `DATA_DIR`).

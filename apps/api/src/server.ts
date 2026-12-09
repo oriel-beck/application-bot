@@ -4,6 +4,7 @@ import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { AccessRuleError } from '@application-bot/db/access-rules.js';
 import { DENY_MESSAGES } from './access.js';
 import type { Alerter } from './alerts.js';
 import type { Config } from './config.js';
@@ -90,6 +91,9 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof HttpError) {
       return reply.status(error.status).send({ error: error.code, message: error.message, ...error.extra });
+    }
+    if (error instanceof AccessRuleError) {
+      return reply.status(400).send({ error: 'invalid_request', message: error.message });
     }
     const status = (error as { statusCode?: number }).statusCode;
     if (status && status < 500) {

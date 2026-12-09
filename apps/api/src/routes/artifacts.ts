@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql } from 'dri
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { artifacts, artifactVersions, chats, messages, type CodeRef } from '../db/schema.js';
+import { artifacts, artifactVersions, chats, messages, type CodeRef } from '@application-bot/db/web-schema.js';
 import { currentUser, HttpError, parse } from '../http.js';
 import { CODE_NAME_PROMPT, cleanCodeName, titleFrom } from '../chat-utils.js';
 import type { Deps } from '../server.js';

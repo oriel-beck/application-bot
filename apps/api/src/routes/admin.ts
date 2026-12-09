@@ -2,17 +2,20 @@ import { and, count, countDistinct, desc, eq, gte, ilike, inArray, isNotNull, lt
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { fetchOpenRouterStatus } from '../alerts.js';
-import { aiAccessLimits, aiAccessRoles, aiAccessUsers } from '../db/bot-tables.js';
-import { adminGrants, artifacts, auditLog, chats, usageEvents, users } from '../db/schema.js';
+import { aiAccessUsersTable as aiAccessUsers } from '@application-bot/db/bot-schema.js';
+import { adminGrants, artifacts, auditLog, chats, usageEvents, users } from '@application-bot/db/web-schema.js';
+import type { FastifyRequest } from 'fastify';
 import { currentUser, HttpError, parse, requireScope } from '../http.js';
 import { utcDayStart, WEEK_MS } from '../limits.js';
 import { policyFromSettings, searchModels } from '../models.js';
+import { MAX_LIMIT_USD } from '@application-bot/db/access-rules.js';
 import { ALL_SCOPES, forbiddenScopeChanges, isScope, SCOPES, type Scope } from '../scopes.js';
 import type { Deps } from '../server.js';
 import { SETTINGS_SCHEMAS, type SettingKey } from '../settings.js';
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'a Discord ID');
-const usd = z.number().min(0).max(1000);
+const usd = z.number().min(0).max(MAX_LIMIT_USD);
+const limitsBody = z.object({ sessionUsd: usd, weeklyUsd: usd });
 const reason = z.string().trim().max(500).nullish();
 
 const SETTING_SCOPES: Record<SettingKey, Scope> = {
@@ -39,19 +42,11 @@ export const adminRoutes =
       await db.insert(auditLog).values({ actor, action, target, details: details ?? null });
     };
 
-    /** Upsert part of an account rule (the bot's `ai_access_users`). */
-    const updateAccount = async (
-      userId: string,
-      by: bigint,
-      set: Partial<typeof aiAccessUsers.$inferInsert>
-    ): Promise<void> => {
-      const values = { ...set, updatedBy: by, updatedAt: new Date() };
-      await db
-        .insert(aiAccessUsers)
-        .values({ user: BigInt(userId), ...values })
-        .onConflictDoUpdate({ target: aiAccessUsers.user, set: values });
-      await deps.access.invalidate();
-    };
+    /** Access rules, shared with the bot's `/ai-access` (it audits and invalidates the cache itself). */
+    const rules = deps.access.store;
+    const actorOf = (request: FastifyRequest) => currentUser(request).id.toString();
+    /** A role ID, or `default` for the default limit. */
+    const limitRole = (role: string) => (role === 'default' ? null : parse(snowflake, role));
 
     // --- Overview -----------------------------------------------------------------------------
 
@@ -150,72 +145,37 @@ export const adminRoutes =
 
     app.get('/api/admin/access/roles', async (request) => {
       requireScope(request, 'access.roles');
-      const [roles, limits] = await Promise.all([db.select().from(aiAccessRoles), db.select().from(aiAccessLimits)]);
+      const [roles, limits] = await Promise.all([rules.roles(), rules.limits()]);
       return {
-        roles: roles.map((r) => ({
-          role: r.role.toString(),
-          mode: r.mode,
-          addedBy: r.addedBy.toString(),
-          createdAt: r.createdAt
-        })),
-        limits: limits.map((l) => ({
-          role: l.role === 0n ? null : l.role.toString(),
-          sessionUsd: l.sessionUsd,
-          weeklyUsd: l.weeklyUsd
-        })),
+        roles,
+        limits,
         builtInDefault: { sessionUsd: config.DEFAULT_SESSION_USD, weeklyUsd: config.DEFAULT_WEEKLY_USD }
       };
     });
 
     app.put<{ Params: { role: string } }>('/api/admin/access/roles/:role', async (request) => {
       requireScope(request, 'access.roles');
-      const actor = currentUser(request).id;
-      const role = parse(snowflake, request.params.role);
       const { mode } = parse(z.object({ mode: z.enum(['allow', 'block']) }), request.body);
-      await db
-        .insert(aiAccessRoles)
-        .values({ role: BigInt(role), mode, addedBy: actor })
-        .onConflictDoUpdate({ target: aiAccessRoles.role, set: { mode, addedBy: actor, createdAt: new Date() } });
-      await deps.access.invalidate();
-      await audit(actor, 'access.role', role, { mode });
+      await rules.setRole(parse(snowflake, request.params.role), mode, actorOf(request));
       return { ok: true };
     });
 
     app.delete<{ Params: { role: string } }>('/api/admin/access/roles/:role', async (request) => {
       requireScope(request, 'access.roles');
-      const actor = currentUser(request).id;
-      const role = parse(snowflake, request.params.role);
-      await db.delete(aiAccessRoles).where(eq(aiAccessRoles.role, BigInt(role)));
-      await deps.access.invalidate();
-      await audit(actor, 'access.role.remove', role);
+      await rules.removeRole(parse(snowflake, request.params.role), actorOf(request));
       return { ok: true };
     });
 
     /** `:role` is a role ID or `default`. */
     app.put<{ Params: { role: string } }>('/api/admin/access/limits/:role', async (request) => {
       requireScope(request, 'access.roles');
-      const actor = currentUser(request).id;
-      const role = request.params.role === 'default' ? 0n : BigInt(parse(snowflake, request.params.role));
-      const body = parse(z.object({ sessionUsd: usd, weeklyUsd: usd }), request.body);
-      if (body.weeklyUsd < body.sessionUsd) {
-        throw new HttpError(400, 'invalid_request', 'The weekly limit must be at least the session limit.');
-      }
-      await db
-        .insert(aiAccessLimits)
-        .values({ role, ...body, addedBy: actor })
-        .onConflictDoUpdate({ target: aiAccessLimits.role, set: { ...body, addedBy: actor, createdAt: new Date() } });
-      await deps.access.invalidate();
-      await audit(actor, 'access.limit', request.params.role, body);
+      await rules.setLimit(limitRole(request.params.role), parse(limitsBody, request.body), actorOf(request));
       return { ok: true };
     });
 
     app.delete<{ Params: { role: string } }>('/api/admin/access/limits/:role', async (request) => {
       requireScope(request, 'access.roles');
-      const actor = currentUser(request).id;
-      const role = request.params.role === 'default' ? 0n : BigInt(parse(snowflake, request.params.role));
-      await db.delete(aiAccessLimits).where(eq(aiAccessLimits.role, role));
-      await deps.access.invalidate();
-      await audit(actor, 'access.limit.remove', request.params.role);
+      await rules.removeLimit(limitRole(request.params.role), actorOf(request));
       return { ok: true };
     });
 
@@ -321,39 +281,28 @@ export const adminRoutes =
 
     app.put<{ Params: { id: string } }>('/api/admin/accounts/:id/status', async (request) => {
       requireScope(request, 'access.accounts');
-      const actor = currentUser(request).id;
       const userId = parse(snowflake, request.params.id);
-      if (userId === config.OWNER) throw new HttpError(400, 'invalid_request', 'The bot owner always has access.');
       const body = parse(
         z.object({ status: z.enum(['allowed', 'blocked', 'restricted']).nullable(), reason }),
         request.body
       );
-      await updateAccount(userId, actor, { status: body.status, reason: body.status ? (body.reason ?? null) : null });
-      await audit(actor, 'account.status', userId, body);
-      return { rule: await deps.access.account(userId) };
+      await rules.setStatus(userId, body.status, body.reason ?? null, actorOf(request));
+      return { rule: await rules.account(userId) };
     });
 
     /** Limit override: replaces the role and default limits for this account, even if lower. */
     app.put<{ Params: { id: string } }>('/api/admin/accounts/:id/limits', async (request) => {
       requireScope(request, 'access.accounts');
-      const actor = currentUser(request).id;
       const userId = parse(snowflake, request.params.id);
-      const body = parse(z.object({ sessionUsd: usd, weeklyUsd: usd }), request.body);
-      if (body.weeklyUsd < body.sessionUsd) {
-        throw new HttpError(400, 'invalid_request', 'The weekly limit must be at least the session limit.');
-      }
-      await updateAccount(userId, actor, body);
-      await audit(actor, 'account.limits', userId, body);
-      return { rule: await deps.access.account(userId) };
+      await rules.setAccountLimits(userId, parse(limitsBody, request.body), actorOf(request));
+      return { rule: await rules.account(userId) };
     });
 
     app.delete<{ Params: { id: string } }>('/api/admin/accounts/:id/limits', async (request) => {
       requireScope(request, 'access.accounts');
-      const actor = currentUser(request).id;
       const userId = parse(snowflake, request.params.id);
-      await updateAccount(userId, actor, { sessionUsd: null, weeklyUsd: null });
-      await audit(actor, 'account.limits.remove', userId);
-      return { rule: await deps.access.account(userId) };
+      await rules.setAccountLimits(userId, null, actorOf(request));
+      return { rule: await rules.account(userId) };
     });
 
     /** Start the account's 5-hour and weekly windows over (usage back to zero). */
@@ -368,18 +317,10 @@ export const adminRoutes =
 
     app.put<{ Params: { id: string } }>('/api/admin/accounts/:id/premium', async (request) => {
       requireScope(request, 'accounts.premium');
-      const actor = currentUser(request).id;
       const userId = parse(snowflake, request.params.id);
       const body = parse(z.object({ premium: z.boolean(), until: z.coerce.date().nullish() }), request.body);
-      if (body.premium && body.until && body.until <= new Date()) {
-        throw new HttpError(400, 'invalid_request', 'The premium end date must be in the future.');
-      }
-      await updateAccount(userId, actor, {
-        premium: body.premium,
-        premiumUntil: body.premium ? (body.until ?? null) : null
-      });
-      await audit(actor, 'account.premium', userId, body);
-      return { rule: await deps.access.account(userId) };
+      await rules.setPremium(userId, body.premium, body.until ?? null, actorOf(request));
+      return { rule: await rules.account(userId) };
     });
 
     // --- Admins -------------------------------------------------------------------------------

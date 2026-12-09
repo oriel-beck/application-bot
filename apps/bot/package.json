@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@application-bot/bdfd-core": "workspace:^",
+    "@application-bot/db": "workspace:^",
     "@sapphire/decorators": "^6.2.0",
     "@sapphire/framework": "^5.5.1",
     "@sapphire/plugin-subcommands": "^7.0.1",

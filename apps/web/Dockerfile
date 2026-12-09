@@ -11,6 +11,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/bot/package.json apps/bot/
 COPY apps/web/package.json apps/web/
 COPY packages/bdfd-core/package.json packages/bdfd-core/
+COPY packages/db/package.json packages/db/
 RUN yarn install --immutable
 
 FROM installer AS builder

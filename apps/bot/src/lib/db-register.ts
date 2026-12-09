@@ -8,7 +8,7 @@ import pkg from 'pg';
 const { Pool } = pkg;
 
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import * as schema from '../schema.js';
+import * as schema from '@application-bot/db/bot-schema.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

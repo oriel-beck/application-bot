@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizz
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { auditLog, chats, feedback, FEEDBACK_REASONS, messages, users } from '../db/schema.js';
+import { auditLog, chats, feedback, FEEDBACK_REASONS, messages, users } from '@application-bot/db/web-schema.js';
 import { currentUser, HttpError, parse, requireScope } from '../http.js';
 import type { Deps } from '../server.js';
 

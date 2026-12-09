@@ -1,0 +1,19 @@
+{
+  "name": "@application-bot/db",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Database tables shared by the bot and the web API (the bot's public schema and the API's web schema), and the website access rules both of them change",
+  "type": "module",
+  "exports": {
+    "./*.js": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "swc src --config-file .swcrc -d dist --strip-leading-paths"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4"
+  }
+}

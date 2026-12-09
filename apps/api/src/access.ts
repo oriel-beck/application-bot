@@ -1,27 +1,16 @@
+import type { AccountRule, LimitRule, UsdLimits } from '@application-bot/db/access-rules.js';
 import type { Scope } from './scopes.js';
+
+export type { AccountRule };
 
 /** Role rules, as `/ai-access` and the admin pages store them in the bot's tables. */
 export interface AccessRules {
   allowRoles: string[];
   blockRoles: string[];
-  /** `role` null = the default limit. */
-  limits: { role: string | null; sessionUsd: number; weeklyUsd: number }[];
+  limits: LimitRule[];
 }
 
-/** One account's rule (`ai_access_users`). */
-export interface AccountRule {
-  status: 'allowed' | 'blocked' | 'restricted' | null;
-  reason: string | null;
-  sessionUsd: number | null;
-  weeklyUsd: number | null;
-  premium: boolean;
-  premiumUntil: Date | null;
-}
-
-export interface UsageLimits {
-  sessionUsd: number;
-  weeklyUsd: number;
-}
+export type UsageLimits = UsdLimits;
 
 export type DenyReason = 'not_member' | 'blocked_user' | 'blocked_role' | 'no_allowed_role';
 

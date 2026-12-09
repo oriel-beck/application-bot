@@ -1,6 +1,6 @@
 import { BaseManager } from '@lib/managers/base.manager.js';
 import { Blacklist } from '@lib/types.js';
-import { blacklistTable } from '../../../schema.js';
+import { blacklistTable } from '@application-bot/db/bot-schema.js';
 import { eq } from 'drizzle-orm';
 
 export default class BlacklistManager extends BaseManager {

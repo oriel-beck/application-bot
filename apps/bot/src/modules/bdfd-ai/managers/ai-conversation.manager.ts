@@ -1,6 +1,6 @@
 import { BaseManager } from '@lib/managers/base.manager.js';
 import { and, asc, count, desc, eq, isNull, lt, max } from 'drizzle-orm';
-import { aiConversationTurnsTable, aiExchangeLogTable, aiFailedRequestsTable } from '../../../schema.js';
+import { aiConversationTurnsTable, aiExchangeLogTable, aiFailedRequestsTable } from '@application-bot/db/bot-schema.js';
 import type { RagSource } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type { BdfdAiChannelKind } from '@lib/bdfd-ai/channel-utils.js';
 import type { ChatTurn } from '@application-bot/bdfd-core/ai/types.js';

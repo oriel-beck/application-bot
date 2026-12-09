@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { BaseManager } from '@lib/managers/base.manager.js';
 import { Question } from '@lib/types.js';
 import { canAccessFile, readFileToJson } from '@lib/util.js';
-import { questionsTable } from '../../../schema.js';
+import { questionsTable } from '@application-bot/db/bot-schema.js';
 import { eq } from 'drizzle-orm';
 
 const jsonPaths = Object.freeze({

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
-import { settings } from './db/schema.js';
+import { settings } from '@application-bot/db/web-schema.js';
 
 const usd = z.number().min(0).max(1000);
 const modelId = z.string().min(1).max(200);

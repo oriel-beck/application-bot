@@ -1,7 +1,7 @@
 import { BaseManager } from '@lib/managers/base.manager.js';
 import { container } from '@sapphire/framework';
 import { and, count, eq, lt, max, sql } from 'drizzle-orm';
-import { messagesTable, transcriptTable } from '../../../schema.js';
+import { messagesTable, transcriptTable } from '@application-bot/db/bot-schema.js';
 
 /** Stored when a message has no text (attachment, embed, or sticker only). */
 export const UNAVAILABLE_TRANSCRIPT_TEXT = '(content unavailable)';

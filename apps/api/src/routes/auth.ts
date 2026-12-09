@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { DENY_MESSAGES } from '../access.js';
 import { RESTRICTED_MESSAGE } from '../chat-utils.js';
-import { users } from '../db/schema.js';
+import { users } from '@application-bot/db/web-schema.js';
 import { avatarUrl } from '../discord.js';
 import type { Deps } from '../server.js';
 

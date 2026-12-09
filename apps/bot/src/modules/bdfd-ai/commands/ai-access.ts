@@ -3,9 +3,7 @@ import { formatAccessRules, formatUsd } from '@lib/bdfd-ai/ai-access-format.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
 import { InteractionContextType, MessageFlags, type User } from 'discord.js';
-import type { AccessUserStatus } from '../managers/ai-access.manager.js';
-
-const MAX_USD = 100;
+import { AccessRuleError, MAX_LIMIT_USD, type AccountStatus } from '@application-bot/db/access-rules.js';
 
 /** Who may use the BDFD AI website and how much. Bot owner only; never affects the bot's own AI. */
 @ApplyOptions<Subcommand.Options>({
@@ -47,7 +45,7 @@ export class AiAccessCommand extends Subcommand {
   public async roleAllow(interaction: Subcommand.ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role', true);
     return this.run(interaction, async () => {
-      await this.container.aiAccess.setRole(role.id, 'allow', interaction.user.id);
+      await this.container.aiAccess.rules.setRole(role.id, 'allow', interaction.user.id);
       return `${role} is now an allowed role. Only members with an allowed role may use the site.`;
     });
   }
@@ -55,7 +53,7 @@ export class AiAccessCommand extends Subcommand {
   public async roleBlock(interaction: Subcommand.ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role', true);
     return this.run(interaction, async () => {
-      await this.container.aiAccess.setRole(role.id, 'block', interaction.user.id);
+      await this.container.aiAccess.rules.setRole(role.id, 'block', interaction.user.id);
       return `Members with ${role} can no longer use the site.`;
     });
   }
@@ -63,7 +61,9 @@ export class AiAccessCommand extends Subcommand {
   public async roleRemove(interaction: Subcommand.ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role', true);
     return this.run(interaction, async () =>
-      (await this.container.aiAccess.removeRole(role.id)) ? `Removed the rule for ${role}.` : `${role} had no rule.`
+      (await this.container.aiAccess.rules.removeRole(role.id, interaction.user.id))
+        ? `Removed the rule for ${role}.`
+        : `${role} had no rule.`
     );
   }
 
@@ -86,7 +86,7 @@ export class AiAccessCommand extends Subcommand {
   public async userReset(interaction: Subcommand.ChatInputCommandInteraction) {
     const user = interaction.options.getUser('user', true);
     return this.run(interaction, async () =>
-      (await this.container.aiAccess.setUserStatus(user.id, null, null, interaction.user.id))
+      (await this.container.aiAccess.rules.setStatus(user.id, null, null, interaction.user.id))
         ? `${user} is back to the role rules.`
         : `${user} had no account status.`
     );
@@ -94,13 +94,13 @@ export class AiAccessCommand extends Subcommand {
 
   private userStatus(
     interaction: Subcommand.ChatInputCommandInteraction,
-    status: AccessUserStatus,
+    status: AccountStatus,
     done: (user: User) => string
   ) {
     const user = interaction.options.getUser('user', true);
     const reason = interaction.options.getString('reason');
     return this.run(interaction, async () => {
-      await this.container.aiAccess.setUserStatus(user.id, status, reason, interaction.user.id);
+      await this.container.aiAccess.rules.setStatus(user.id, status, reason, interaction.user.id);
       return done(user);
     });
   }
@@ -109,14 +109,12 @@ export class AiAccessCommand extends Subcommand {
     const role = interaction.options.getRole('role');
     const session = interaction.options.getNumber('session', true);
     const weekly = interaction.options.getNumber('weekly', true);
-    if (weekly < session) {
-      return interaction.reply({
-        content: 'The weekly limit must be at least the session limit.',
-        flags: MessageFlags.Ephemeral
-      });
-    }
     return this.run(interaction, async () => {
-      await this.container.aiAccess.setLimit(role?.id ?? null, session, weekly, interaction.user.id);
+      await this.container.aiAccess.rules.setLimit(
+        role?.id ?? null,
+        { sessionUsd: session, weeklyUsd: weekly },
+        interaction.user.id
+      );
       return `${role ? `Limit for ${role}` : 'Default limit'}: ${formatUsd(session)} per 5 hours, ${formatUsd(weekly)} per week.`;
     });
   }
@@ -124,7 +122,7 @@ export class AiAccessCommand extends Subcommand {
   public async limitRemove(interaction: Subcommand.ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role');
     return this.run(interaction, async () =>
-      (await this.container.aiAccess.removeLimit(role?.id ?? null))
+      (await this.container.aiAccess.rules.removeLimit(role?.id ?? null, interaction.user.id))
         ? `Removed the ${role ? `limit for ${role}` : 'default limit'}.`
         : `There was no ${role ? `limit for ${role}` : 'default limit'}.`
     );
@@ -147,6 +145,7 @@ export class AiAccessCommand extends Subcommand {
     try {
       return await interaction.editReply({ content: await change(), allowedMentions: { parse: [] } });
     } catch (err) {
+      if (err instanceof AccessRuleError) return interaction.editReply(err.message);
       console.error(
         `[ai-access ${interaction.options.getSubcommandGroup()} ${interaction.options.getSubcommand()}]`,
         err
@@ -230,7 +229,7 @@ export class AiAccessCommand extends Subcommand {
                     .setDescription('USD per 5-hour session')
                     .setRequired(true)
                     .setMinValue(0)
-                    .setMaxValue(MAX_USD)
+                    .setMaxValue(MAX_LIMIT_USD)
                 )
                 .addNumberOption((o) =>
                   o
@@ -238,7 +237,7 @@ export class AiAccessCommand extends Subcommand {
                     .setDescription('USD per week')
                     .setRequired(true)
                     .setMinValue(0)
-                    .setMaxValue(MAX_USD)
+                    .setMaxValue(MAX_LIMIT_USD)
                 )
                 .addRoleOption((o) => o.setName('role').setDescription('Leave empty for the default limit'))
             )

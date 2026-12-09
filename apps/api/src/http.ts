@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { AccessDecision } from './access.js';
-import type { users } from './db/schema.js';
+import type { users } from '@application-bot/db/web-schema.js';
 import type { Scope } from './scopes.js';
 
 export type UserRow = typeof users.$inferSelect;

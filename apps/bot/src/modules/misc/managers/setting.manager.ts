@@ -1,7 +1,7 @@
 import { container } from '@sapphire/framework';
 import type { Setting } from '../../../lib/types.js';
 import { BaseManager } from '@lib/managers/base.manager.js';
-import { settingsTable } from '../../../schema.js';
+import { settingsTable } from '@application-bot/db/bot-schema.js';
 import { eq } from 'drizzle-orm';
 
 export default class SettingManager extends BaseManager {

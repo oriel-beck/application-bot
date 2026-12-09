@@ -36,4 +36,4 @@ Create, edit, and delete listeners do nothing while transcripts are disabled. Tr
 
 ## Schema
 
-Transcript/message tables in `src/schema.ts` (aligned with manager). `messages` includes `"createdAt"` (migration `0002_aspiring_kabuki.sql`). Recording is `settings.transcripts_enabled` (boolean, default `true`, migration `0004_transcripts_enabled.sql`).
+Transcript/message tables in `packages/db/src/bot-schema.ts` (aligned with manager). `messages` includes `"createdAt"` (migration `0002_aspiring_kabuki.sql`). Recording is `settings.transcripts_enabled` (boolean, default `true`, migration `0004_transcripts_enabled.sql`).

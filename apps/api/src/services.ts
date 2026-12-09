@@ -3,26 +3,29 @@ import { and, eq, gt, gte, sql, sum } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { evaluateAccess, type AccessDecision, type AccessRules, type AccountRule, type UsageLimits } from './access.js';
 import type { Db } from './db/index.js';
-import { aiAccessLimits, aiAccessRoles, aiAccessUsers } from './db/bot-tables.js';
-import { adminGrants, sessions, usageEvents, usageWindows, users } from './db/schema.js';
+import { ACCESS_VERSION_KEY, AccessRulesStore } from '@application-bot/db/access-rules.js';
+import { adminGrants, sessions, usageEvents, usageWindows, users } from '@application-bot/db/web-schema.js';
 import { resolveScopes, type ScopeGrant } from './scopes.js';
 import type { SettingsService } from './settings.js';
 import type { DiscordClient } from './discord.js';
 import { activeWindow, billedCost, utcDayStart, WINDOW_MS, type WindowKind, type WindowUsage } from './limits.js';
 
-/** Bumped by the bot's `/ai-access` and the admin pages on every change (see apps/bot ai-access.manager.ts). */
-export const ACCESS_VERSION_KEY = 'bdfd-web:access-version';
 const ACCESS_CACHE_SECONDS = 300;
 
 /** Who may use the site and with which scopes, re-checked against Discord at most every 5 minutes per user. */
 export class AccessService {
+  /** The rules themselves, shared with the bot's `/ai-access`; every change invalidates this cache. */
+  readonly store: AccessRulesStore;
+
   constructor(
     private readonly db: Db,
     private readonly redis: Redis,
     private readonly discord: DiscordClient,
     private readonly settings: SettingsService,
     private readonly options: { guildId: string; ownerId?: string; fallback: UsageLimits }
-  ) {}
+  ) {
+    this.store = new AccessRulesStore(db, { invalidate: () => this.invalidate(), ownerId: options.ownerId });
+  }
 
   async check(userId: string): Promise<AccessDecision> {
     const version = (await this.redis.get(ACCESS_VERSION_KEY)) ?? '0';
@@ -57,27 +60,16 @@ export class AccessService {
     await this.redis.incr(ACCESS_VERSION_KEY);
   }
 
-  async account(userId: string): Promise<AccountRule | null> {
-    const [row] = await this.db
-      .select()
-      .from(aiAccessUsers)
-      .where(eq(aiAccessUsers.user, BigInt(userId)));
-    return row ?? null;
+  account(userId: string): Promise<AccountRule | null> {
+    return this.store.account(userId);
   }
 
   async rules(): Promise<AccessRules> {
-    const [roles, limits] = await Promise.all([
-      this.db.select().from(aiAccessRoles),
-      this.db.select().from(aiAccessLimits)
-    ]);
+    const [roles, limits] = await Promise.all([this.store.roles(), this.store.limits()]);
     return {
-      allowRoles: roles.filter((r) => r.mode === 'allow').map((r) => r.role.toString()),
-      blockRoles: roles.filter((r) => r.mode === 'block').map((r) => r.role.toString()),
-      limits: limits.map((l) => ({
-        role: l.role === 0n ? null : l.role.toString(),
-        sessionUsd: l.sessionUsd,
-        weeklyUsd: l.weeklyUsd
-      }))
+      allowRoles: roles.filter((r) => r.mode === 'allow').map((r) => r.role),
+      blockRoles: roles.filter((r) => r.mode === 'block').map((r) => r.role),
+      limits
     };
   }
 

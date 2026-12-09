@@ -16,4 +16,4 @@
 
 ## Related schema
 
-Blacklist table(s) in `src/schema.ts`.
+Blacklist table(s) in `packages/db/src/bot-schema.ts`.

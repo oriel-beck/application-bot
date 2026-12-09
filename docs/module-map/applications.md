@@ -43,4 +43,4 @@
 
 ## Related schema
 
-Applications and answers: `src/schema.ts` (see Drizzle tables used by `application.manager.ts`).
+Applications and answers: `packages/db/src/bot-schema.ts` (see Drizzle tables used by `application.manager.ts`).

@@ -12,7 +12,7 @@ import {
   titleFrom,
   withCodeRefs
 } from '../chat-utils.js';
-import { chats, messages } from '../db/schema.js';
+import { chats, messages } from '@application-bot/db/web-schema.js';
 import { importExchanges } from '../exchanges.js';
 import { currentUser, HttpError, openEventStream, parse } from '../http.js';
 import { billedCost, checkLimits } from '../limits.js';

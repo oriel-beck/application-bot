@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@application-bot/bdfd-core": "workspace:^",
+    "@application-bot/db": "workspace:^",
     "@fastify/cookie": "^11.1.5",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",

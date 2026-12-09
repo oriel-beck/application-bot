@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { applicationsTable } from '../../../schema.js';
+import { applicationsTable } from '@application-bot/db/bot-schema.js';
 import { ApplicationState, type ApplicationStateKeys } from '../../../lib/constants/application.js';
 import type { Application } from '../../../lib/types.js';
 import { BaseManager } from '@lib/managers/base.manager.js';
