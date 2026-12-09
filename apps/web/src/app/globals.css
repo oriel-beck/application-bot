@@ -1868,9 +1868,6 @@ pre.plain {
   color: var(--danger);
   background: var(--danger-soft);
 }
-.edit-hint {
-  margin: 0;
-}
 .diagnostics {
   display: flex;
   flex-direction: column;

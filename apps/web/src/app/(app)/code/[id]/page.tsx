@@ -202,7 +202,6 @@ export default function ArtifactPage() {
               </div>
             )}
             <CheckErrors check={autoCheck} />
-            {!editing && <p className="muted small edit-hint">Click the code to edit it.</p>}
           </div>
           <div>
             {isBdscript ? (

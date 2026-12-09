@@ -758,7 +758,7 @@ function SaveCodeModal({
 
   /** `current`: the saved code's trigger now, or undefined when unknown (then only a typed one is set). */
   const update = async (artifactId: string, name: string, current?: string | null) => {
-    await post(`/api/artifacts/${artifactId}/versions`, { code: code.code, note: 'Updated from a chat' });
+    await post(`/api/artifacts/${artifactId}/versions`, { code: code.code });
     const next = trigger.trim();
     if (current === undefined ? next : next !== (current ?? '')) {
       await patch(`/api/artifacts/${artifactId}`, { trigger: next });
