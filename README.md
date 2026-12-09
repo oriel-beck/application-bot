@@ -34,7 +34,9 @@ POSTGRES_PASSWORD=*****
 POSTGRES_DB=appbot
 OWNER=YOUR_DISCORD_ID
 REDIS_HOST=redis
-OPENAI_API_KEY=*****
+OPENROUTER_API_KEY=*****
+# Optional: answer model (default google/gemini-3.1-flash-lite, the website's default)
+# BOT_AI_MODEL=google/gemini-3.1-flash-lite
 CHROMA_URL=http://chroma:8000
 ```
 
@@ -158,7 +160,7 @@ docker compose -f docker-compose.infra.yml up -d
 
 ### BDFD AI data (Chroma)
 
-`up` does not ingest. The bot re-ingests the wiki, BDFD API and guide channels **weekly**, and the owner can run **`/reingest`** at any time; both refresh the bot's caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENAI_API_KEY`.
+`up` does not ingest. The bot re-ingests the wiki, BDFD API and guide channels **weekly**, and the owner can run **`/reingest`** at any time; both refresh the bot's caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENROUTER_API_KEY`.
 
 ## Lint and format
 

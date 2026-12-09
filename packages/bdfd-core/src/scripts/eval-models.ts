@@ -16,7 +16,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import OpenAI from 'openai';
+import { createOpenRouterClient } from '../ai/openrouter.js';
 import { BdscriptValidationError } from '../ai/bdscript-validation.js';
 import { extractCodeBlocks } from '../ai/code-check.js';
 import { EmptyAnswerError, RagService, usageOf, type RagUsage } from '../ai/rag.service.js';
@@ -185,7 +185,7 @@ async function main() {
     .filter(Boolean);
   const maxTokens = Number(values['max-tokens']);
 
-  const client = new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey });
+  const client = createOpenRouterClient(apiKey)!;
   const rag = new RagService({ client, finalReasoningTokens: Number(values['final-reasoning']) || undefined });
   await rag.init();
   if (!rag.isReady) throw new Error('RAG service not ready (Chroma or the function index is missing)');

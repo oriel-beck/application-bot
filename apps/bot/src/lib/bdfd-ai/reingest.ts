@@ -92,7 +92,7 @@ export async function reingest(
   const chroma = rag.chromaClient;
   const openai = rag.openaiClient;
   if (!chroma) throw new Error('The AI service has not started (no Chroma client).');
-  if (!openai) throw new Error('OPENAI_API_KEY is not set; embeddings cannot be built.');
+  if (!openai) throw new Error('OPENROUTER_API_KEY is not set; embeddings cannot be built.');
 
   const startedAt = Date.now();
   running = { startedAt, trigger };

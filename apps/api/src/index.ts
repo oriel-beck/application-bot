@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
-import OpenAI from 'openai';
+import { createOpenRouterClient } from '@application-bot/bdfd-core/ai/openrouter.js';
 import { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
 import { Alerter, startOpenRouterMonitor } from './alerts.js';
 import { loadConfig } from './config.js';
@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { db } = await connectDb(config.DATABASE_URL, join(here, '..', 'drizzle'));
 const redis = new Redis({ host: config.REDIS_HOST });
 
-const ai = new OpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY });
+const ai = createOpenRouterClient(config.OPENROUTER_API_KEY)!;
 const rag = new RagService({
   client: ai,
   model: config.DEFAULT_MODEL,

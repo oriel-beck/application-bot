@@ -4,19 +4,19 @@
  *   node dist/src/scripts/ingest-wiki.js
  * A running bot keeps its old caches until `/reingest` or a restart.
  */
-import OpenAI from 'openai';
 import { saveBdscriptFunctionIndex } from '@application-bot/bdfd-core/ai/bdscript-function-index.js';
 import { createChromaClient } from '@application-bot/bdfd-core/ai/chroma-client.js';
+import { createOpenRouterClient } from '@application-bot/bdfd-core/ai/openrouter.js';
 import { runIngest } from '@application-bot/bdfd-core/ai/ingest-runner.js';
 
 async function main() {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error('OPENAI_API_KEY is required');
+  const openai = createOpenRouterClient();
+  if (!openai) throw new Error('OPENROUTER_API_KEY is required');
 
   const chroma = createChromaClient(process.env.CHROMA_URL ?? 'http://localhost:8000');
   const { functionIndex, stats } = await runIngest({
     chroma,
-    openai: new OpenAI({ apiKey }),
+    openai,
     log: (message) => console.log(message),
     onProgress: (progress) => {
       if (progress.phase === 'embed') console.log(`Upserted ${progress.done} / ${progress.total}`);

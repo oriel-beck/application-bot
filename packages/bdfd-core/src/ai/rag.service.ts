@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import { type ChromaClient, type Collection } from 'chromadb';
 import { API_FUNCTION_TOP_K, searchApiFunctionDocs, splitApiDocHits } from './api-function-search.js';
 import { createChromaClient } from './chroma-client.js';
+import { createOpenRouterClient, DEFAULT_ANSWER_MODEL } from './openrouter.js';
 import { WIKI_COLLECTION } from './ingest-runner.js';
 import {
   type BdscriptFunctionIndex,
@@ -49,8 +50,8 @@ export interface RagReloadResult {
   ready: boolean;
 }
 
-/** Chat model when neither the constructor nor the query names one (the bot's model). */
-export const DEFAULT_CHAT_MODEL = 'gpt-4o-mini';
+/** Chat model when neither the constructor nor the query names one. */
+export const DEFAULT_CHAT_MODEL = DEFAULT_ANSWER_MODEL;
 /** Output token cap per model call when not overridden. */
 export const DEFAULT_MAX_TOKENS = 1024;
 const INITIAL_TOP_K = 6;
@@ -158,8 +159,8 @@ ${ASSISTANT_RULES}
 
 export interface RagServiceOptions {
   /**
-   * OpenAI-compatible client for chat and embeddings (e.g. OpenRouter's endpoint). Default: an
-   * OpenAI client from `OPENAI_API_KEY`. It must serve `WIKI_EMBEDDING_MODEL`, or wiki search breaks.
+   * OpenAI-compatible client for chat and embeddings. Default: an OpenRouter client from
+   * `OPENROUTER_API_KEY`. It must serve `WIKI_EMBEDDING_MODEL`, or wiki search breaks.
    */
   client?: OpenAI;
   /** Default chat model (default `DEFAULT_CHAT_MODEL`). */
@@ -357,14 +358,8 @@ export class RagService {
     // Loaded before the OpenAI/Chroma checks: `/check-code` only needs the index, not the AI.
     this.functionIndex = await ensureFunctionIndex(this.options.dataDir);
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (this.options.client) {
-      this.openai = this.options.client;
-    } else if (apiKey) {
-      this.openai = new OpenAI({ apiKey });
-    } else {
-      console.warn('[bdfd-ai] OPENAI_API_KEY is not set; AI support is disabled.');
-    }
+    this.openai = this.options.client ?? createOpenRouterClient();
+    if (!this.openai) console.warn('[bdfd-ai] OPENROUTER_API_KEY is not set; AI support is disabled.');
 
     // Chroma is connected even without OpenAI: `/search wiki` title search only needs the chunks.
     const chromaUrl = process.env.CHROMA_URL ?? 'http://localhost:8000';
@@ -382,7 +377,7 @@ export class RagService {
     return this.chroma;
   }
 
-  /** OpenAI client for the ingest runner; null when `OPENAI_API_KEY` is unset. */
+  /** AI client for the ingest runner's embeddings; null when `OPENROUTER_API_KEY` is unset. */
   get openaiClient(): OpenAI | null {
     return this.openai;
   }

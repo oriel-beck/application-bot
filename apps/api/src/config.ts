@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFAULT_ANSWER_MAX_TOKENS,
+  DEFAULT_ANSWER_MODEL,
+  DEFAULT_FINAL_REASONING_TOKENS
+} from '@application-bot/bdfd-core/ai/openrouter.js';
 
 const csv = (fallback: string) =>
   z
@@ -40,9 +45,9 @@ const schema = z.object({
 
   OPENROUTER_API_KEY: z.string(),
   /** Defaults for the model settings (editable on the admin pages). */
-  DEFAULT_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
+  DEFAULT_MODEL: z.string().default(DEFAULT_ANSWER_MODEL),
   /** Cheap model that suggests names for saved code. */
-  NAMING_MODEL: z.string().default('google/gemini-3.1-flash-lite'),
+  NAMING_MODEL: z.string().default(DEFAULT_ANSWER_MODEL),
   RECOMMENDED_MODELS: csv(
     'google/gemini-3.1-flash-lite,openai/gpt-6-luna,google/gemini-3.7-flash,openai/gpt-6.1-terra'
   ),
@@ -51,8 +56,8 @@ const schema = z.object({
   PREMIUM_MAX_COMPLETION_PER_M: z.coerce.number().default(6),
   PREMIUM_BLOCKLIST: csv('*fable*,*astra*,*opus*,*-pro,*-pro:*,~*'),
   MIN_CONTEXT: z.coerce.number().int().default(32_000),
-  MAX_TOKENS: z.coerce.number().int().default(4096),
-  FINAL_REASONING_TOKENS: z.coerce.number().int().default(2048),
+  MAX_TOKENS: z.coerce.number().int().default(DEFAULT_ANSWER_MAX_TOKENS),
+  FINAL_REASONING_TOKENS: z.coerce.number().int().default(DEFAULT_FINAL_REASONING_TOKENS),
 
   /** Built-in limits when no default limit is set (`/ai-access limit` or the admin pages); USD per 5-hour session / week. */
   DEFAULT_SESSION_USD: z.coerce.number().default(0.1),
