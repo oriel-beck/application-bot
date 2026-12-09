@@ -32,6 +32,7 @@ export default function ArtifactPage() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [reverting, setReverting] = useState(false);
 
   const editor = useRef<EditorHandle>(null);
@@ -175,13 +176,7 @@ export default function ArtifactPage() {
                   maxLength={200}
                   onChange={(e) => setNote(e.target.value)}
                 />
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setDraft(version?.code ?? '');
-                    setNote('');
-                  }}
-                >
+                <button className="btn" onClick={() => setDiscarding(true)}>
                   Discard
                 </button>
                 <button className="btn primary" disabled={saving || !draft.trim()} onClick={saveVersion}>
@@ -228,6 +223,24 @@ export default function ArtifactPage() {
             } catch (err) {
               toast((err as Error).message, 'error');
             }
+          }}
+        />
+      )}
+      {discarding && (
+        <ConfirmModal
+          title="Discard your changes?"
+          text={
+            <>
+              Your edits to <strong>{artifact.title}</strong> haven&apos;t been saved. Discarding them puts back version{' '}
+              {version?.version}, and they can&apos;t be recovered.
+            </>
+          }
+          confirmLabel="Discard changes"
+          onClose={() => setDiscarding(false)}
+          onConfirm={() => {
+            setDraft(version?.code ?? '');
+            setNote('');
+            setDiscarding(false);
           }}
         />
       )}
