@@ -9,6 +9,16 @@
       content="Privacy Policy for Application Bot, the private BDFD Discord staff/support bot."
     />
     <link rel="stylesheet" href="./styles.css" />
+    <meta property="og:site_name" content="Application Bot" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://oriel-beck.github.io/application-bot/legal/privacy-policy.html" />
+    <meta property="og:title" content="Privacy Policy: Application Bot" />
+    <meta property="og:description" content="What Application Bot collects in the BDFD Discord server, where it is stored, how long it is kept and how to ask for deletion." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="canonical" href="https://oriel-beck.github.io/application-bot/legal/privacy-policy.html" />
+    <meta name="theme-color" content="#5865F2" />
+    <!-- Discord link preview card: https://docs.discord.com/developers/link-previews/component-embeds (max 3,000 bytes; checked by apps/web/src/lib/discord-embed.test.ts) -->
+    <script id="discord:component-embed" type="application/json">{"component":{"type":17,"accent_color":5793266,"components":[{"type":10,"content":"## Privacy Policy\nApplication Bot · Last updated December 9, 2026"},{"type":14,"divider":true,"spacing":1},{"type":10,"content":"- **What it stores:** staff applications, reports and blacklist entries, ticket transcripts, AI questions and answers, indexed tips\n- **Where:** its own database, cache and search index; AI requests go through OpenRouter\n- **Not done:** no selling your data, and no training models on your messages\n- **Deletion:** ask the operator or BDFD staff to see or delete your data"},{"type":1,"components":[{"type":2,"style":5,"label":"Read the Privacy Policy","url":"https://oriel-beck.github.io/application-bot/legal/privacy-policy.html"},{"type":2,"style":5,"label":"Terms of Service","url":"https://oriel-beck.github.io/application-bot/legal/terms-of-service.html"}]},{"type":10,"content":"-# Private bot for the Bot Designer for Discord server · Not an official Bot Designer product"}]}}</script>
   </head>
   <body>
     <header class="wrap">
@@ -21,7 +31,7 @@
       </nav>
       <div class="meta">
         <div><strong>Effective date:</strong> August 11, 2026</div>
-        <div><strong>Last updated:</strong> December 8, 2026</div>
+        <div><strong>Last updated:</strong> December 9, 2026</div>
         <div>
           <strong>Application:</strong> Application Bot (private Discord bot for the Bot Designer for Discord community)
         </div>
@@ -81,16 +91,15 @@
         (<code>/transcript-toggle</code>, on by default), the Bot may store:
       </p>
       <ul>
+        <li>Message text from messages in the ticket channel</li>
         <li>
-          Message text when Discord includes it without the Message Content intent: messages the Bot sends, messages
-          that mention the Bot, and replies to the Bot
+          A placeholder, <code>(content unavailable)</code>, when a message has no text (for example an attachment,
+          embed, or sticker only)
         </li>
-        <li>A placeholder instead of text for other messages</li>
         <li>Message ID, author user ID, channel ID, and timestamps</li>
       </ul>
       <p>
-        This is used so staff/owners can review or export ticket history. The Bot cannot read the text of ordinary user
-        or staff messages in the ticket.
+        This is used so staff/owners can review or export ticket history.
       </p>
 
       <h3>2.4 Reports, blacklist, and moderation helpers</h3>
@@ -104,8 +113,8 @@
       <ul>
         <li>
           Natural-language questions you send via <code>/ai</code>, by <strong>mentioning the Bot</strong>, or by
-          <strong>replying to the Bot</strong> (with ping on, and not as a reply to a slash-command response) in
-          supported support threads/tickets
+          <strong>replying to the Bot</strong> in supported support threads and
+          tickets
         </li>
         <li>Temporary conversation turns (user and assistant messages) for mention and reply context in a channel</li>
         <li>Usage / rate-limit counters and related Redis keys</li>
@@ -120,8 +129,9 @@
       <h3>2.6 Utility / guide content</h3>
       <p>
         Tip text is stored when a staff member uses the <strong>Index tip</strong> context menu on a tip message. The Bot
-        does not bulk-read the tips channel. Optional Discord guide/FAQ channel ingest does not receive message text
-        without the Message Content intent, so those channels are skipped when their messages come back empty.
+        does not bulk-read the tips channel. Optional Discord guide/FAQ channel ingest reads message text, embeds, and
+        attachments from the configured channels and indexes them for AI retrieval. A channel is skipped when every
+        fetched message has none of those.
       </p>
 
       <h3>2.7 Share-your-bot channel helpers</h3>
@@ -179,10 +189,10 @@
             </td>
           </tr>
           <tr>
-            <td><strong>OpenAI API</strong></td>
+            <td><strong>OpenRouter</strong></td>
             <td>
-              Questions and relevant context sent to generate AI answers and embeddings for search (processed under
-              OpenAI’s terms and policies)
+              Questions and relevant context sent to generate AI answers and embeddings for search, passed on to the
+              model's provider (processed under their terms and policies)
             </td>
           </tr>
         </tbody>
@@ -195,26 +205,24 @@
       <h2>5. Third-party processors</h2>
       <ul>
         <li><strong>Discord</strong> — platform that delivers interactions and message events to the Bot</li>
-        <li><strong>OpenAI</strong> — AI inference and embeddings when BDFD AI features are used</li>
+        <li>
+          <strong>OpenRouter</strong> and the AI model providers it routes requests to (for example Google for answers
+          and OpenAI for embeddings) — AI inference and embeddings when BDFD AI features are used
+        </li>
         <li>Hosting / database providers used to run Postgres, Redis, Chroma, and the Bot process</li>
       </ul>
       <p>Their processing is governed by their own terms and privacy policies in addition to this Policy.</p>
 
       <h2>6. Message Content and privileged data</h2>
       <p>
-        The Bot does <strong>not</strong> request Discord’s <strong>Message Content</strong> privileged intent. It does
-        <strong>not</strong> use Presence Intent. It does not require Server Members Intent for normal operation
+        The Bot requests Discord’s <strong>Message Content</strong> privileged intent so it can read message text in
+        channels it can access. It does <strong>not</strong> use Presence Intent. It does not require Server Members Intent for normal operation
         (individual member lookups may be performed on demand when deciding applications).
       </p>
       <p>
-        Message text is available only in the cases Discord still allows without that intent (messages the Bot sends,
-        direct messages to the Bot, messages that mention the Bot, and replies to the Bot’s own messages when ping is
-        left on), and when you use a command or context menu on a specific message (which includes that message’s
-        content).
-      </p>
-      <p>
-        We do not perform server-wide logging of all guild messages. Message content storage is limited to the feature
-        scopes described above.
+        Message content the Bot receives is stored only for the features described above: ticket transcripts, AI
+        questions you send with <code>/ai</code>, a mention, or a reply, indexed tips, and optional guide/FAQ channel
+        ingest. The Bot does not keep a server-wide log of every guild message.
       </p>
 
       <h2>7. Retention</h2>

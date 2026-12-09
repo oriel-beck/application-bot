@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="December 8, 2026">
+    <LegalPage title="Terms of Service" embed="terms" updated="December 8, 2026">
       <p>
         These terms cover your use of the BDFD AI website (“the site”). By signing in you agree to them and to the{' '}
         <Link href="/privacy">Privacy Policy</Link>. If you don&apos;t agree, don&apos;t use the site.

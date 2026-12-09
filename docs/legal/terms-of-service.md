@@ -1,7 +1,7 @@
 # Terms of Service
 
 **Effective date:** August 11, 2026  
-**Last updated:** August 11, 2026  
+**Last updated:** December 9, 2026  
 **Application:** Application Bot (private Discord bot for the Bot Designer for Discord community)  
 **Operator:** Oriel Beck ([GitHub](https://github.com/oriel-beck/application-bot))  
 **Contact:** Discord user ID `311808747141857292`, or contact BDFD server staff who can reach the bot operator
@@ -131,7 +131,7 @@ We may deny Bot access, delete stored feature data, or stop providing the Bot to
 
 ## 14. Third-party services
 
-The Bot depends on Discord and may call third parties such as OpenAI. Your use of Discord remains governed by Discord’s terms. We are not responsible for third-party outages, policy changes, or content.
+The Bot depends on Discord and may call third parties such as OpenRouter and the AI model providers it uses. Your use of Discord remains governed by Discord’s terms. We are not responsible for third-party outages, policy changes, or content.
 
 ---
 

@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective date:** August 11, 2026  
-**Last updated:** December 8, 2026  
+**Last updated:** December 9, 2026  
 **Application:** Application Bot (private Discord bot for the Bot Designer for Discord community)  
 **Operator:** Oriel Beck ([GitHub](https://github.com/oriel-beck/application-bot))  
 **Contact:** Discord user ID `311808747141857292`, or contact BDFD server staff who can reach the bot operator
@@ -98,7 +98,7 @@ Data processed by the Bot may be stored **outside Discord**, including:
 | **PostgreSQL**            | Applications, questions, blacklist, settings, ticket transcripts/messages, AI conversation turns                                   |
 | **Redis**                 | Short-lived state (e.g. AI usage limits, share-your-bot cooldowns)                                                                 |
 | **Chroma** (vector store) | Embeddings / chunks from BDFD wiki, public BDFD API docs, and optionally staff guide/FAQ channel content used for AI retrieval     |
-| **OpenAI API**            | Questions and relevant context sent to generate AI answers and embeddings for search (processed under OpenAI’s terms and policies) |
+| **OpenRouter**            | Questions and relevant context sent to generate AI answers and embeddings for search, passed on to the model's provider (processed under their terms and policies) |
 
 Infrastructure is operated by or for the Bot operator (e.g. VPS / Docker-hosted services). Access is limited to the operator and authorized technical staff.
 
@@ -107,7 +107,7 @@ Infrastructure is operated by or for the Bot operator (e.g. VPS / Docker-hosted 
 ## 5. Third-party processors
 
 - **Discord** — platform that delivers interactions and message events to the Bot
-- **OpenAI** — AI inference and embeddings when BDFD AI features are used
+- **OpenRouter** and the AI model providers it routes requests to (for example Google for answers and OpenAI for embeddings) — AI inference and embeddings when BDFD AI features are used
 - Hosting / database providers used to run Postgres, Redis, Chroma, and the Bot process
 
 Their processing is governed by their own terms and privacy policies in addition to this Policy.

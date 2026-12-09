@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 9, 2026">
+    <LegalPage title="Privacy Policy" embed="privacy" updated="December 9, 2026">
       <p>
         This policy explains what the BDFD AI website (“the site”) collects, why, where it is stored and what you can do
         about it. The site is a web version of the BDFD AI assistant of the Application Bot, for members of the Bot
