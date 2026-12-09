@@ -226,6 +226,7 @@ export default function ArtifactPage() {
           }}
         />
       )}
+      <LeaveGuard dirty={dirty} title={artifact.title} />
       {discarding && (
         <ConfirmModal
           title="Discard your changes?"
@@ -377,5 +378,61 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
         }}
       />
     </h1>
+  );
+}
+
+/**
+ * Warns before unsaved edits are lost: the browser's own prompt when the tab closes or reloads,
+ * and a dialog when a link inside the site is clicked. (The browser's Back button isn't caught:
+ * the App Router gives no way to cancel it.)
+ */
+function LeaveGuard({ dirty, title }: { dirty: boolean; title: string }) {
+  const router = useRouter();
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    // Capture phase on document runs before React's own handlers (and Next's <Link>), so stopping
+    // the click here keeps the page from changing.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeavingTo(url.pathname + url.search + url.hash);
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [dirty]);
+
+  if (!leavingTo) return null;
+  return (
+    <ConfirmModal
+      title="Leave without saving?"
+      text={
+        <>
+          Your edits to <strong>{title}</strong> haven&apos;t been saved. If you leave now, they&apos;re lost.
+        </>
+      }
+      confirmLabel="Leave and lose edits"
+      onClose={() => setLeavingTo(null)}
+      onConfirm={() => {
+        const to = leavingTo;
+        setLeavingTo(null);
+        router.push(to);
+      }}
+    />
   );
 }

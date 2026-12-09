@@ -68,9 +68,9 @@ function Sidebar() {
         <Link href="/" className="brand">
           <Logo size={26} /> BDFD AI
         </Link>
-        <button className="btn new-chat" onClick={() => router.push('/')}>
+        <Link href="/" className="btn new-chat">
           <PlusIcon /> New chat
-        </button>
+        </Link>
         <nav className="side-nav">
           <NavLink href="/code" active={pathname.startsWith('/code')} icon={<CodeIcon />}>
             Saved code
