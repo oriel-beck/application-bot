@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CodeTools } from '@/components/code-tools';
+import { CheckErrors, CheckStatus, CodeTools, useAutoCheck } from '@/components/code-tools';
 import { EditIcon, RestoreIcon, TrashIcon } from '@/components/icons';
 import { Markdown } from '@/components/markdown';
 import { BackLink, Badge, ConfirmModal, ErrorBox, Loading, PromptModal, useToast } from '@/components/ui';
@@ -31,6 +31,14 @@ export default function ArtifactPage() {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reverting, setReverting] = useState(false);
+
+  const shownVersion = data?.versions.find((v) => v.version === selected) ?? data?.versions[0];
+  const language = data?.artifact.language ?? '';
+  const autoCheck = useAutoCheck(
+    editing ? draft : (shownVersion?.code ?? ''),
+    !!data && ['bdscript', 'bds', 'bdfd', ''].includes(language),
+    editing ? 600 : 0
+  );
 
   useEffect(() => {
     if (data && selected === null) setSelected(data.versions[0]?.version ?? null);
@@ -124,7 +132,7 @@ export default function ArtifactPage() {
                   }))}
                 />
               </div>
-              {!editing && <span className="muted small">Click the code to edit it</span>}
+              {isBdscript && <CheckStatus check={autoCheck} />}
             </div>
             {version?.note && !editing && (
               <p className="muted small" style={{ margin: 0 }}>
@@ -193,15 +201,18 @@ export default function ArtifactPage() {
                 <Markdown text={fenced(version?.code ?? '', artifact.language || 'bdscript')} />
               </div>
             )}
+            <CheckErrors check={autoCheck} />
+            {!editing && <p className="muted small edit-hint">Click the code to edit it.</p>}
           </div>
           <div>
             {isBdscript ? (
               <div className="card">
-                <h2>Try it</h2>
-                <CodeTools code={editing ? draft : (version?.code ?? '')} />
+                <h2>Simulate</h2>
+                <p className="muted small">See what your bot would reply. Discord actions are listed, not performed.</p>
+                <CodeTools code={editing ? draft : (version?.code ?? '')} check={false} />
               </div>
             ) : (
-              <p className="muted small">Check and simulate work on BDScript only.</p>
+              <p className="muted small">Checking and simulating only work for BDScript.</p>
             )}
           </div>
         </div>

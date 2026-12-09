@@ -1842,6 +1842,35 @@ pre.plain {
   white-space: pre;
 }
 
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.check-status:empty {
+  display: none;
+}
+.check-status.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.check-status.good {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.check-status.bad {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.edit-hint {
+  margin: 0;
+}
 .diagnostics {
   display: flex;
   flex-direction: column;
