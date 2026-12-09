@@ -1,4 +1,5 @@
 import { BRAND_COLOR, DISCORD_INVITE, SITE_URL } from './site';
+import { LOGO_BRACKETS, LOGO_BRACKET_WIDTH, LOGO_GRADIENT, LOGO_SPARK } from './logo';
 
 /**
  * Discord component embeds: custom link previews built from Components V2
@@ -21,7 +22,19 @@ const text = (content: string): DiscordComponent => ({ type: 10, content });
 const divider: DiscordComponent = { type: 14, divider: true, spacing: 1 };
 const linkButton = (label: string, url: string): DiscordComponent => ({ type: 2, style: 5, label, url });
 const buttons = (...items: DiscordComponent[]): DiscordComponent => ({ type: 1, components: items });
-const LOGO = { type: 11, media: { url: `${SITE_URL}/logo.png` }, description: 'BDFD AI logo' };
+/**
+ * Discord caches card images by URL, so a new logo at the same URL never shows up. The file name is
+ * a hash of the logo's shapes and colors: it changes whenever `lib/logo.ts` does
+ * (served by `app/logo/[file]/route.tsx`).
+ */
+export function logoVersion(): string {
+  const source = JSON.stringify([LOGO_GRADIENT, LOGO_BRACKETS, LOGO_BRACKET_WIDTH, LOGO_SPARK]);
+  let hash = 5381;
+  for (let i = 0; i < source.length; i++) hash = ((hash * 33) ^ source.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+export const LOGO_URL = `${SITE_URL}/logo/${logoVersion()}.png`;
+const LOGO = { type: 11, media: { url: LOGO_URL }, description: 'BDFD AI logo' };
 const FOOTER = text('-# Free for members of the BDFD Discord server');
 
 function card(heading: string, body: string, rest: DiscordComponent[]): ComponentEmbed {
@@ -58,21 +71,17 @@ export const COMPONENT_EMBEDS = {
     ),
     buttons(linkButton('Read the Privacy Policy', `${SITE_URL}/privacy`), openSite)
   ]),
-  terms: card(
-    'Terms of Service',
-    'The rules for using BDFD AI.',
-    [
-      text(
-        [
-          '- **Who can use it:** members of the BDFD Discord server',
-          '- **Fair use:** usage limits per 5 hours and per week; no getting around limits, bans or rules',
-          '- **AI answers** can be wrong and aren’t official BDFD support: test code before you rely on it',
-          '- **Your content** stays yours'
-        ].join('\n')
-      ),
-      buttons(linkButton('Read the Terms', `${SITE_URL}/terms`), openSite)
-    ]
-  )
+  terms: card('Terms of Service', 'The rules for using BDFD AI.', [
+    text(
+      [
+        '- **Who can use it:** members of the BDFD Discord server',
+        '- **Fair use:** usage limits per 5 hours and per week; no getting around limits, bans or rules',
+        '- **AI answers** can be wrong and aren’t official BDFD support: test code before you rely on it',
+        '- **Your content** stays yours'
+      ].join('\n')
+    ),
+    buttons(linkButton('Read the Terms', `${SITE_URL}/terms`), openSite)
+  ])
 } satisfies Record<string, ComponentEmbed>;
 
 export type EmbedPage = keyof typeof COMPONENT_EMBEDS;
