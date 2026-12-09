@@ -29,7 +29,6 @@ export default function ArtifactPage() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [editingTrigger, setEditingTrigger] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reverting, setReverting] = useState(false);
 
@@ -92,21 +91,16 @@ export default function ArtifactPage() {
             </button>
           </div>
         </div>
-        <div className="trigger-line small">
-          {artifact.trigger ? (
-            <>
-              <span className="muted">Trigger</span>
-              <code>{artifact.trigger}</code>
-              <button className="link-button" onClick={() => setEditingTrigger(true)}>
-                Change
-              </button>
-            </>
-          ) : (
-            <button className="link-button" onClick={() => setEditingTrigger(true)}>
-              Add the command trigger
-            </button>
-          )}
-        </div>
+        <TriggerField
+          key={artifact.trigger ?? ''}
+          trigger={artifact.trigger}
+          onSave={async (trigger) => {
+            const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
+              trigger
+            });
+            setData({ artifact: updated, versions, keepDays });
+          }}
+        />
 
         <div className="split">
           <div className="stack">
@@ -218,28 +212,6 @@ export default function ArtifactPage() {
           }}
         />
       )}
-      {editingTrigger && (
-        <PromptModal
-          title={artifact.trigger ? 'Change the trigger' : 'Add the command trigger'}
-          label="Trigger (leave empty to remove it)"
-          initial={artifact.trigger ?? ''}
-          placeholder="!warn or $onJoined[…]"
-          allowEmpty
-          mono
-          onClose={() => setEditingTrigger(false)}
-          onSubmit={async (trigger) => {
-            try {
-              const { artifact: updated } = await patch<{ artifact: Artifact }>(`/api/artifacts/${artifact.id}`, {
-                trigger
-              });
-              setData({ artifact: updated, versions, keepDays });
-              setEditingTrigger(false);
-            } catch (err) {
-              toast((err as Error).message, 'error');
-            }
-          }}
-        />
-      )}
       {reverting && version && (
         <ConfirmModal
           title={`Restore version ${version.version}?`}
@@ -298,4 +270,56 @@ function keptUntil(supersededAt: string, keepDays: number): string {
     month: 'short',
     day: 'numeric'
   });
+}
+
+/**
+ * The command trigger, edited in place: saves on Enter or when the field loses focus, Esc puts the
+ * saved value back. Empty removes the trigger.
+ */
+function TriggerField({ trigger, onSave }: { trigger: string | null; onSave: (trigger: string) => Promise<void> }) {
+  const toast = useToast();
+  const [value, setValue] = useState(trigger ?? '');
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const next = value.trim();
+    if (next === (trigger ?? '') || busy) return;
+    setBusy(true);
+    try {
+      await onSave(next);
+      toast(next ? 'Trigger saved.' : 'Trigger removed.', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+      setValue(trigger ?? '');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <label className="trigger-field">
+      <span>Trigger</span>
+      <input
+        className="mono"
+        value={value}
+        maxLength={300}
+        placeholder="!warn or $onJoined[…]"
+        disabled={busy}
+        spellCheck={false}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            setValue(trigger ?? '');
+            // Blur after the reset lands, so it doesn't save the old text.
+            const input = e.currentTarget;
+            requestAnimationFrame(() => input.blur());
+          }
+        }}
+      />
+    </label>
+  );
 }

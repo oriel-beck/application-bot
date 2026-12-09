@@ -2082,15 +2082,20 @@ pre.plain {
   text-decoration: underline;
 }
 
-.trigger-line {
+.trigger-field {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: -6px 0 14px;
+  gap: 10px;
+  max-width: 420px;
+  margin: -4px 0 16px;
 }
-.trigger-line code {
-  overflow-wrap: anywhere;
+.trigger-field > span {
+  font-size: 13px;
+  color: var(--text-muted);
+  flex: none;
+}
+.trigger-field input {
+  padding: 6px 10px;
 }
 
 /* Thumbs up/down under answers */
