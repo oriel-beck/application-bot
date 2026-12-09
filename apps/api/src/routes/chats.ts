@@ -175,7 +175,15 @@ export const chatRoutes =
           message: `The site spent its $${(await deps.settings.get('limits')).dailyCapUsd} daily cap; questions are refused until 00:00 UTC.`,
           priority: 'high'
         });
-        throw new HttpError(503, 'daily_cap', 'The site has used up today’s budget. Questions open again at 00:00 UTC.');
+        // Not the user's own limit: say so, so people don't think they used it up.
+        const now = new Date();
+        const resetsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+        throw new HttpError(
+          503,
+          'daily_cap',
+          'The whole site has hit its spending limit for today, so nobody can ask right now. This isn’t your own limit.',
+          { resetsAt }
+        );
       }
       if (!deps.rag.isReady)
         throw new HttpError(503, 'unavailable', 'The assistant is starting up. Try again in a minute.');

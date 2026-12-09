@@ -491,7 +491,12 @@ function ProblemView({ problem }: { problem: Problem }) {
     <div className="messages">
       <div className={`notice ${problem.code === 'limit_reached' || problem.code === 'daily_cap' ? 'warn' : 'error'}`}>
         {problem.message}
-        {problem.resetsAt && <> It resets {relative(problem.resetsAt)}.</>}
+        {problem.resetsAt && (
+          <>
+            {' '}
+            {problem.code === 'daily_cap' ? 'Questions open again' : 'It resets'} {relative(problem.resetsAt)}.
+          </>
+        )}
       </div>
     </div>
   );
@@ -689,7 +694,8 @@ function Composer({
         )}
       </form>
       <p className="composer-note muted small">
-        Type <strong>@</strong> to attach saved code. BDFD AI gets things wrong sometimes, so test code before you use it.
+        Type <strong>@</strong> to attach saved code. BDFD AI gets things wrong sometimes, so test code before you use
+        it.
       </p>
     </div>
   );
