@@ -3,7 +3,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://bdfd-ai.co
 export const SITE_NAME = 'BDFD AI';
 export const SITE_TITLE = 'BDFD AI: AI coding assistant for Bot Designer For Discord';
 export const SITE_DESCRIPTION =
-  'Ask anything about Bot Designer For Discord (BDFD). Answers come from the BDFD wiki, and BDScript code is checked against the real function list before you see it. Free for members of the BDFD Discord server.';
+  'Stuck on a Bot Designer For Discord command? Ask BDFD AI anything about BDFD and get code you can paste straight into your bot. Free for members of the BDFD Discord server.';
 export const SITE_KEYWORDS = [
   'BDFD',
   'Bot Designer For Discord',

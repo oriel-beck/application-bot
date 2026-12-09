@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { LOGO_BRACKETS, LOGO_BRACKET_WIDTH, LOGO_GRADIENT, LOGO_SPARK } from '@/lib/logo';
 import { SITE_NAME } from '@/lib/site';
 
 export const alt = 'BDFD AI: AI coding assistant for Bot Designer For Discord';
@@ -29,7 +30,7 @@ export default function OpengraphImage() {
         Your Bot Designer For Discord coding assistant
       </div>
       <div style={{ marginTop: 24, fontSize: 30, color: '#a9a6bd', lineHeight: 1.35, maxWidth: 1000 }}>
-        Answers from the BDFD wiki, with BDScript code checked before you see it.
+        Ask anything about BDFD and get code you can use right away.
       </div>
       <div style={{ marginTop: 'auto', fontSize: 28, color: '#7c6cf2', fontWeight: 600 }}>bdfd-ai.com</div>
     </div>,
@@ -37,39 +38,29 @@ export default function OpengraphImage() {
   );
 }
 
-/** The site's icon (`public/icon.svg`) drawn with elements, since the renderer has no SVG text. */
+/** The site's mark (`lib/logo.ts`) for generated PNGs. */
 export function LogoMark({ size, rounded = true }: { size: number; rounded?: boolean }) {
-  const unit = size / 32;
   return (
     <div
       style={{
         width: size,
         height: size,
-        borderRadius: rounded ? 8 * unit : 0,
-        background: '#7c6cf2',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center'
+        borderRadius: rounded ? size / 4 : 0,
+        backgroundImage: `linear-gradient(135deg, ${LOGO_GRADIENT.from}, ${LOGO_GRADIENT.to})`
       }}
     >
-      <div
-        style={{
-          width: 18 * unit,
-          height: 12 * unit,
-          marginTop: -1 * unit,
-          borderRadius: 2 * unit,
-          background: '#fff',
-          color: '#7c6cf2',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 10 * unit,
-          fontWeight: 700,
-          fontFamily: 'monospace'
-        }}
-      >
-        $
-      </div>
+      <svg width={size} height={size} viewBox="0 0 32 32">
+        <path
+          d={LOGO_BRACKETS}
+          fill="none"
+          stroke="#fff"
+          strokeWidth={LOGO_BRACKET_WIDTH}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d={LOGO_SPARK} fill="#fff" />
+      </svg>
     </div>
   );
 }

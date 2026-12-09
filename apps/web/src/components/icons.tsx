@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react';
+import { LOGO_BRACKETS, LOGO_BRACKET_WIDTH, LOGO_GRADIENT, LOGO_SPARK } from '@/lib/logo';
 
 /** Small stroke icons (24×24 grid). */
 function Icon({ children, size = 18, ...props }: SVGProps<SVGSVGElement> & { size?: number }) {
@@ -132,27 +133,36 @@ export const LinkIcon = (p: P) => (
   </Icon>
 );
 
-/** The site's mark: a speech bubble with a `$` (BDScript functions start with one). */
+/**
+ * The site's mark (`lib/logo.ts`). The gradient is the wrapper's CSS background rather than an SVG
+ * gradient, whose id would clash between copies (and break inside hidden ones).
+ */
 export function Logo({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo">
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path
-        d="M9 9h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V21H9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"
-        fill="var(--accent-contrast)"
-      />
-      <text
-        x="16"
-        y="18.6"
-        textAnchor="middle"
-        fontSize="10"
-        fontWeight="700"
-        fontFamily="ui-monospace, monospace"
-        fill="var(--accent)"
-      >
-        $
-      </text>
-    </svg>
+    <span
+      aria-hidden
+      className="logo"
+      style={{
+        display: 'inline-flex',
+        flex: 'none',
+        width: size,
+        height: size,
+        borderRadius: size / 4,
+        background: `linear-gradient(135deg, ${LOGO_GRADIENT.from}, ${LOGO_GRADIENT.to})`
+      }}
+    >
+      <svg width={size} height={size} viewBox="0 0 32 32">
+        <path
+          d={LOGO_BRACKETS}
+          fill="none"
+          stroke="#fff"
+          strokeWidth={LOGO_BRACKET_WIDTH}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d={LOGO_SPARK} fill="#fff" />
+      </svg>
+    </span>
   );
 }
 export const RestoreIcon = (p: P) => (

@@ -22,7 +22,7 @@ const divider: DiscordComponent = { type: 14, divider: true, spacing: 1 };
 const linkButton = (label: string, url: string): DiscordComponent => ({ type: 2, style: 5, label, url });
 const buttons = (...items: DiscordComponent[]): DiscordComponent => ({ type: 1, components: items });
 const LOGO = { type: 11, media: { url: `${SITE_URL}/logo.png` }, description: 'BDFD AI logo' };
-const FOOTER = text('-# BDFD AI · Free for members of the BDFD Discord server · Not affiliated with Discord');
+const FOOTER = text('-# Free for members of the BDFD Discord server');
 
 function card(heading: string, body: string, rest: DiscordComponent[]): ComponentEmbed {
   return {
@@ -37,20 +37,16 @@ function card(heading: string, body: string, rest: DiscordComponent[]): Componen
 const openSite = linkButton('Open BDFD AI', `${SITE_URL}/`);
 
 export const COMPONENT_EMBEDS = {
-  home: card(
-    'BDFD AI',
-    'Your **Bot Designer For Discord** coding assistant. Answers come from the BDFD wiki, and BDScript code is checked before you see it.',
-    [
-      text(
-        [
-          '- **Checked code:** every BDScript block is validated and repaired before it reaches you',
-          '- **Your chats, saved:** including the bot’s answers in your support posts',
-          '- **Saved code** with versions, a code checker and a simulator'
-        ].join('\n')
-      ),
-      buttons(openSite, ...(DISCORD_INVITE ? [linkButton('Join the BDFD server', DISCORD_INVITE)] : []))
-    ]
-  ),
+  home: card('BDFD AI', 'Stuck on a command? Ask the AI that knows **Bot Designer For Discord** inside out.', [
+    text(
+      [
+        '- Ask anything about BDFD, in your own words',
+        '- Get code you can paste straight into your bot',
+        '- Pick up your chats and saved code any time'
+      ].join('\n')
+    ),
+    buttons(openSite, ...(DISCORD_INVITE ? [linkButton('Join the BDFD server', DISCORD_INVITE)] : []))
+  ]),
   privacy: card('Privacy Policy', 'What BDFD AI collects, why, how long it is kept and how to delete it.', [
     text(
       [
