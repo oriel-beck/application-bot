@@ -1,0 +1,329 @@
+{
+ "authorID": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/authorID.html",
+  "file": "src/bdscript/authorID.md",
+  "kind": "function",
+  "variants": [
+   null
+  ]
+ },
+ "cooldown": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/cooldown.html",
+  "file": "src/bdscript/cooldown.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Duration",
+     "type": "Duration",
+     "required": true
+    },
+    {
+     "name": "Error message",
+     "type": "String",
+     "required": true,
+     "empty": true
+    }
+   ]
+  ]
+ },
+ "divide": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/divide.html",
+  "file": "src/bdscript/divide.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "number",
+     "type": "Float | Integer",
+     "required": true,
+     "repeatable": true
+    }
+   ]
+  ]
+ },
+ "else": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/else.html",
+  "file": "src/bdscript/else.md",
+  "kind": "function",
+  "variants": [
+   null
+  ]
+ },
+ "endif": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/endif.html",
+  "file": "src/bdscript/endif.md",
+  "kind": "function",
+  "variants": [
+   null
+  ]
+ },
+ "floor": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/floor.html",
+  "file": "src/bdscript/floor.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "number",
+     "type": "Float | Integer",
+     "required": true
+    }
+   ]
+  ]
+ },
+ "getTimestamp": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/getTimestamp.html",
+  "file": "src/bdscript/getTimestamp.md",
+  "kind": "function",
+  "variants": [
+   null,
+   [
+    {
+     "name": "Time unit",
+     "type": "Enum",
+     "required": true,
+     "enumData": [
+      "ns",
+      "ms",
+      "s"
+     ]
+    }
+   ]
+  ]
+ },
+ "getUserVar": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/getUserVar.html",
+  "file": "src/bdscript/getUserVar.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Name",
+     "type": "String",
+     "required": true
+    },
+    {
+     "name": "User ID",
+     "type": "Snowflake | String",
+     "required": false,
+     "empty": true
+    },
+    {
+     "name": "Guild ID",
+     "type": "Snowflake",
+     "required": false
+    }
+   ]
+  ]
+ },
+ "if": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/if.html",
+  "file": "src/bdscript/if.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Condition",
+     "type": "String",
+     "required": true
+    }
+   ]
+  ]
+ },
+ "isBot": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/isBot.html",
+  "file": "src/bdscript/isBot.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "User ID",
+     "type": "Snowflake",
+     "required": true,
+     "empty": true
+    }
+   ]
+  ]
+ },
+ "minute": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/minute.html",
+  "file": "src/bdscript/minute.md",
+  "kind": "function",
+  "variants": [
+   null
+  ]
+ },
+ "nomention": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/nomention.html",
+  "file": "src/bdscript/nomention.md",
+  "kind": "function",
+  "variants": [
+   null
+  ]
+ },
+ "onJoined": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/callbacks/onJoined.html",
+  "file": "src/callbacks/onJoined.md",
+  "kind": "callback",
+  "variants": [
+   [
+    {
+     "name": "Channel ID",
+     "description": "Channel ID of the welcome channel",
+     "type": "Snowflake",
+     "required": true
+    }
+   ]
+  ]
+ },
+ "onVoiceJoin": {
+  "url": "",
+  "file": "api/bdfd/callback/onVoiceJoin",
+  "kind": "callback",
+  "variants": [
+   [],
+   [
+    {
+     "name": "Channel ID",
+     "description": "Channel for the response. Without it, the response goes to the channel of the event, if there is one",
+     "type": "Snowflake",
+     "required": false
+    }
+   ]
+  ]
+ },
+ "onVoiceLeave": {
+  "url": "",
+  "file": "api/bdfd/callback/onVoiceLeave",
+  "kind": "callback",
+  "variants": [
+   [],
+   [
+    {
+     "name": "Channel ID",
+     "description": "Channel for the response. Without it, the response goes to the channel of the event, if there is one",
+     "type": "Snowflake",
+     "required": false
+    }
+   ]
+  ]
+ },
+ "onlyIf": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/onlyIf.html",
+  "file": "src/bdscript/onlyIf.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Condition",
+     "description": "value1==value2 or value1!=value2 or value1>value2 or value1<value2",
+     "type": "String",
+     "required": true
+    },
+    {
+     "name": "Error message",
+     "type": "String",
+     "required": true,
+     "empty": true
+    }
+   ]
+  ]
+ },
+ "setUserVar": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/setUserVar.html",
+  "file": "src/bdscript/setUserVar.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Name",
+     "type": "String",
+     "required": true
+    },
+    {
+     "name": "Value",
+     "type": "String",
+     "required": true,
+     "empty": true
+    },
+    {
+     "name": "User ID",
+     "type": "Snowflake",
+     "required": false
+    },
+    {
+     "name": "Guild ID",
+     "type": "Snowflake",
+     "required": false
+    }
+   ]
+  ]
+ },
+ "sub": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/sub.html",
+  "file": "src/bdscript/sub.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "number",
+     "type": "Float | Integer",
+     "required": true,
+     "repeatable": true
+    }
+   ]
+  ]
+ },
+ "sum": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/sum.html",
+  "file": "src/bdscript/sum.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "number",
+     "type": "Integer | Float",
+     "required": true,
+     "repeatable": true
+    }
+   ]
+  ]
+ },
+ "var": {
+  "url": "https://wiki.botdesignerdiscord.com/nightly/bdscript/var.html",
+  "file": "src/bdscript/var.md",
+  "kind": "function",
+  "variants": [
+   [
+    {
+     "name": "Name",
+     "type": "String",
+     "required": true
+    },
+    {
+     "name": "Value",
+     "type": "String",
+     "required": false,
+     "empty": true
+    }
+   ]
+  ]
+ },
+ "voiceUserCount": {
+  "url": "",
+  "file": "api/bdfd/voiceUserCount",
+  "kind": "function",
+  "variants": [
+   null,
+   [
+    {
+     "name": "Channel ID",
+     "type": "Snowflake",
+     "required": true,
+     "empty": true
+    }
+   ]
+  ]
+ }
+}

@@ -15,7 +15,7 @@ import {
   THINKING_STATUSES
 } from './response-utils.js';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
-import type { RagMode } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { type RagMode, UNANSWERED_TURN } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type { BdfdAiChannelKind } from './channel-utils.js';
 
 export type AiRequestSource =
@@ -205,6 +205,12 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     animation.stop();
     const embed = isValidation ? buildValidationFailedEmbed() : buildUnavailableEmbed();
     await thinkingSurface.edit(aiCardPayload(embed)).catch(() => null);
+    // Keep the question in the history: a follow-up ("and the slash version?") refers to it.
+    if (useHistory) {
+      await container.aiConversation
+        .addExchange(channelId, userText, UNANSWERED_TURN)
+        .catch((dbErr: unknown) => console.error('[bdfd-ai] failed to save the unanswered question:', dbErr));
+    }
     await container.aiConversation
       .recordFailure({
         channelId,

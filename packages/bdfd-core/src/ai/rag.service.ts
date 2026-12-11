@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import { type ChromaClient, type Collection } from 'chromadb';
-import { API_FUNCTION_TOP_K, searchApiFunctionDocs, splitApiDocHits } from './api-function-search.js';
+import { API_FUNCTION_TOP_K, type ApiDocHit, searchApiFunctionDocs, splitApiDocHits } from './api-function-search.js';
 import { createChromaClient } from './chroma-client.js';
 import { createOpenRouterClient, DEFAULT_ANSWER_MODEL } from './openrouter.js';
 import { WIKI_COLLECTION } from './ingest-runner.js';
@@ -31,6 +31,8 @@ import {
   hasAnswerProblems
 } from './code-check.js';
 import { BDFD_BASICS } from './bdfd-basics.js';
+import { BDFD_PATTERNS } from './bdfd-patterns.js';
+import { buildSearchPlanInput, parseSearchPlan, SEARCH_PLAN_PROMPT } from './search-plan.js';
 import type { ChatTurn } from './types.js';
 import { extractUrls, fetchExternalContent } from './external-content.js';
 import { MAX_TOOL_ROUNDS, TOOL_SEARCH_TOP_K, WIKI_AGENT_TOOLS } from './rag-tools.js';
@@ -55,6 +57,16 @@ export const DEFAULT_CHAT_MODEL = DEFAULT_ANSWER_MODEL;
 /** Output token cap per model call when not overridden. */
 export const DEFAULT_MAX_TOKENS = 1024;
 const INITIAL_TOP_K = 6;
+/** Per planned search (see search-plan.ts), on top of the search with the user's own words. */
+const PLANNED_WIKI_TOP_K = 3;
+const PLANNED_API_TOP_K = 4;
+const SEARCH_PLAN_MAX_TOKENS = 200;
+
+/**
+ * Stands in for the answer to a question that got none (the answer failed), so the history keeps
+ * question/answer pairs and the model knows that question is still open.
+ */
+export const UNANSWERED_TURN = '(No answer was sent for this question: that attempt failed.)';
 /** Related wiki pages linked under every answer. */
 const MAX_CITED_PAGES = 8;
 /** Don't hammer Chroma when the page index is empty (e.g. ingest hasn't run yet). */
@@ -69,6 +81,7 @@ You receive:
 - **<relevant_callbacks>** — official BDFD API callbacks when retrieved; these are **command triggers only**, never reply-code functions.
 - **<wiki_context>** — wiki guides and examples.
 - **<bdfd_basics>** — always-applied BDFD rules.
+- **<bdfd_recipes>** — proven recipes for common builds the wiki only covers in pieces (time tracking, ignoring bots in events, cooldowns). Use them when they fit the question.
 - **<user_code_analysis>** — when present, an automated check of $functions already in the user's message: argument counts, bracket escaping and argument types (an ID argument holding a comparison, text where a number belongs). It doesn't check logic — verify against relevant_functions, don't take it as the final word.
 
 You also have tools:
@@ -500,7 +513,7 @@ export class RagService {
       ? `\n\n<relevant_callbacks>\nCallbacks below are **command triggers only** — never put them in reply code.\n${formatWikiChunks(apiCallbackChunks)}\n</relevant_callbacks>`
       : '';
 
-    return `${systemPrompt}\n\n<bdfd_basics>\n${BDFD_BASICS}\n</bdfd_basics>\n\n<relevant_functions>\n${formatWikiChunks(apiFunctionChunks)}\n</relevant_functions>${callbacksSection}\n\n<wiki_context>\n${formatWikiChunks(wikiChunks)}\n</wiki_context>`;
+    return `${systemPrompt}\n\n<bdfd_basics>\n${BDFD_BASICS}\n</bdfd_basics>\n\n<bdfd_recipes>\n${BDFD_PATTERNS}\n</bdfd_recipes>\n\n<relevant_functions>\n${formatWikiChunks(apiFunctionChunks)}\n</relevant_functions>${callbacksSection}\n\n<wiki_context>\n${formatWikiChunks(wikiChunks)}\n</wiki_context>`;
   }
 
   private async runTool(name: string, argsJson: string, wikiChunks: Set<string>, run?: AnswerRun): Promise<string> {
@@ -780,6 +793,34 @@ export class RagService {
     return answer;
   }
 
+  /**
+   * Search queries for the building blocks the answer needs (see search-plan.ts). One small model call
+   * with the answer's model; on any failure the answer just searches with the user's words.
+   */
+  private async planSearches(userMessage: string, history: ChatTurn[], run: AnswerRun): Promise<string[]> {
+    if (!this.openai) return [];
+    try {
+      const completion = await this.openai.chat.completions.create(
+        {
+          model: run.model,
+          messages: [
+            { role: 'system', content: SEARCH_PLAN_PROMPT },
+            { role: 'user', content: buildSearchPlanInput(userMessage, history) }
+          ],
+          max_tokens: SEARCH_PLAN_MAX_TOKENS,
+          temperature: 0
+        },
+        { signal: run.signal }
+      );
+      addUsage(run, completion.usage);
+      return parseSearchPlan(completion.choices[0]?.message?.content, userMessage);
+    } catch (err) {
+      if (run.signal?.aborted) throw err;
+      console.warn('[bdfd-ai] search planning failed; searching with the question only:', err);
+      return [];
+    }
+  }
+
   async query(userMessage: string, history: ChatTurn[], options: RagQueryOptions = {}): Promise<RagAnswer> {
     if (!this.ready || !this.openai || !this.collection) {
       throw new Error('RAG service not ready');
@@ -801,14 +842,34 @@ export class RagService {
     const userEarlyClosed = findEarlyClosedCalls(userCalls);
     const userArgTypeIssues = findArgTypeIssues(userMessage, this.functionIndex);
 
-    const [wikiResults, apiHits, namedDocs] = await Promise.all([
-      searchWikiDocuments(this.collection, this.openai, userMessage, INITIAL_TOP_K),
-      searchApiFunctionDocs(this.collection, this.openai, userMessage, API_FUNCTION_TOP_K),
-      fetchApiDocsForNames(usedNames, this.functionIndex, this.collection)
+    const collection = this.collection;
+    const openai = this.openai;
+    // Planning runs alongside the search with the user's own words; its searches follow.
+    const [wikiResults, apiHits, namedDocs, plannedResults] = await Promise.all([
+      searchWikiDocuments(collection, openai, userMessage, INITIAL_TOP_K),
+      searchApiFunctionDocs(collection, openai, userMessage, API_FUNCTION_TOP_K),
+      fetchApiDocsForNames(usedNames, this.functionIndex, collection),
+      this.planSearches(userMessage, history, run).then((planned) =>
+        Promise.all(
+          planned.map((query) =>
+            Promise.all([
+              searchWikiDocuments(collection, openai, query, PLANNED_WIKI_TOP_K),
+              searchApiFunctionDocs(collection, openai, query, PLANNED_API_TOP_K)
+            ]).catch((err: unknown) => {
+              console.warn(`[bdfd-ai] planned search failed (${query}):`, err);
+              return [[], []] as [string[], ApiDocHit[]];
+            })
+          )
+        )
+      )
     ]);
 
-    const wikiChunks = new Set(wikiResults);
-    const { functions: apiFunctionChunks, callbacks: apiCallbackChunks } = splitApiDocHits(apiHits);
+    // The user's own words rank first (their order decides the cited pages), then the planned searches.
+    const wikiChunks = new Set([...wikiResults, ...plannedResults.flatMap(([wiki]) => wiki)]);
+    const { functions: apiFunctionChunks, callbacks: apiCallbackChunks } = splitApiDocHits([
+      ...apiHits,
+      ...plannedResults.flatMap(([, api]) => api)
+    ]);
     // Deterministic injection: guarantee every $function/callback already in the user's own
     // message is backed by its real doc, regardless of how it ranks in semantic top-k.
     for (const doc of namedDocs.functions) apiFunctionChunks.add(doc);

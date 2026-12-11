@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
-import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { EmptyAnswerError, UNANSWERED_TURN } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type { ChatTurn } from '@application-bot/bdfd-core/ai/types.js';
 
 export const QUESTION_MAX = 8000;
@@ -62,7 +62,10 @@ export function withCodeRefs(
   return `${content}\n\n---\nThe user attached this saved code ("@Name" in their message refers to the code named Name):\n\n${blocks.join('\n\n')}`;
 }
 
-/** The answer loop's history: finished turns only, newest `HISTORY_TURNS`, starting with a question. */
+/**
+ * The answer loop's history, newest `HISTORY_TURNS`, starting with a question. A failed answer becomes
+ * `UNANSWERED_TURN`, so its question stays in context for follow-ups; unfinished turns are left out.
+ */
 export function historyFrom(
   rows: {
     role: 'user' | 'assistant';
@@ -72,8 +75,11 @@ export function historyFrom(
   }[]
 ): ChatTurn[] {
   const turns = rows
-    .filter((r) => r.status === 'complete')
-    .map((r) => ({ role: r.role, content: r.role === 'user' ? withCodeRefs(r.content, r.refs) : r.content }));
+    .filter((r) => r.status === 'complete' || (r.status === 'error' && r.role === 'assistant'))
+    .map((r) => ({
+      role: r.role,
+      content: r.status === 'error' ? UNANSWERED_TURN : r.role === 'user' ? withCodeRefs(r.content, r.refs) : r.content
+    }));
   const recent = turns.slice(-HISTORY_TURNS);
   while (recent[0]?.role === 'assistant') recent.shift();
   return recent;
@@ -87,7 +93,8 @@ export function classifyFailure(err: unknown, aborted: boolean): { code: Failure
   if (err instanceof BdscriptValidationError) {
     return {
       code: 'validation',
-      message: 'The model kept writing code that doesn’t work in BDFD. Try rephrasing the question or picking another model.'
+      message:
+        'The model kept writing code that doesn’t work in BDFD. Try rephrasing the question or picking another model.'
     };
   }
   if (err instanceof EmptyAnswerError) {

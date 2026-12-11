@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
-import { EmptyAnswerError } from '@application-bot/bdfd-core/ai/rag.service.js';
+import { EmptyAnswerError, UNANSWERED_TURN } from '@application-bot/bdfd-core/ai/rag.service.js';
 import { classifyFailure, cleanCodeName, historyFrom, titleFrom, withCodeRefs } from './chat-utils.js';
 
 describe('titleFrom', () => {
@@ -16,16 +16,18 @@ describe('titleFrom', () => {
 });
 
 describe('historyFrom', () => {
-  it('keeps finished turns and starts with a question', () => {
+  it('keeps finished turns, marks failed answers as unanswered and starts with a question', () => {
     const rows = [
       { role: 'assistant' as const, content: 'a0', status: 'complete' },
       { role: 'user' as const, content: 'q1', status: 'complete' },
       { role: 'assistant' as const, content: 'err', status: 'error' },
       { role: 'user' as const, content: 'q2', status: 'complete' },
+      { role: 'assistant' as const, content: 'half', status: 'stopped' },
       { role: 'assistant' as const, content: 'a2', status: 'complete' }
     ];
     expect(historyFrom(rows)).toEqual([
       { role: 'user', content: 'q1' },
+      { role: 'assistant', content: UNANSWERED_TURN },
       { role: 'user', content: 'q2' },
       { role: 'assistant', content: 'a2' }
     ]);
