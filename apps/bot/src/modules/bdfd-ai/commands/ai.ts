@@ -1,7 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { MessageFlags } from 'discord.js';
+import { MessageFlags, type TextChannel, type ThreadChannel } from 'discord.js';
 import { getAiCommandDenial } from '@lib/bdfd-ai/ai-command-access.js';
+import { getBdfdAiChannelKind, resolveChannelAuthorId } from '@lib/bdfd-ai/channel-utils.js';
 import { processAiRequest } from '@lib/bdfd-ai/process-request.js';
 
 @ApplyOptions<Command.Options>({
@@ -22,13 +23,21 @@ export class AiCommand extends Command {
       });
     }
 
+    // In a support post or ticket, /ai is part of the conversation: it reads and saves the same history as
+    // mentions and replies, so follow-ups (either way) know what was asked before. Elsewhere it stays one-off.
+    const channel = interaction.channel as TextChannel | ThreadChannel | null;
+    const kind = channel ? getBdfdAiChannelKind(channel) : null;
+    const ownerId = channel && kind ? await resolveChannelAuthorId(channel, kind) : null;
+
     return processAiRequest({
       container: this.container,
       channelId: interaction.channelId,
       userText,
       source: { type: 'interaction', interaction },
       ignoreAiEnabled: true,
-      skipChannelTracking: true
+      skipChannelTracking: true,
+      conversation: Boolean(kind),
+      exchangeLog: channel && kind && ownerId ? { kind, ownerId, title: channel.name } : undefined
     });
   }
 

@@ -29,11 +29,16 @@ export interface ProcessAiRequestOptions {
   source: AiRequestSource;
   /** When true, skips `settings.ai_enabled` (used by `/ai`). */
   ignoreAiEnabled?: boolean;
-  /** When true, skips channel usage limits, thinking lock, and conversation persistence (`/ai`). */
+  /** When true, skips channel usage limits, thinking lock, and conversation persistence (`/ai`, `/search ai`). */
   skipChannelTracking?: boolean;
+  /**
+   * When true, the channel's conversation history is used and saved (under its thinking lock) even with
+   * `skipChannelTracking`: `/ai` in a support post or ticket is part of that conversation. Usage limits stay skipped.
+   */
+  conversation?: boolean;
   /** Mode prompt on top of the base prompt (default `assistant`; `/search ai` uses `wiki`). */
   mode?: RagMode;
-  /** Set for mention/reply questions in support posts and tickets: the exchange is logged for the web chat. */
+  /** Set for questions in support posts and tickets (mentions, replies, `/ai`): the exchange is logged for the web chat. */
   exchangeLog?: { kind: BdfdAiChannelKind; ownerId: string; title: string };
 }
 
@@ -47,6 +52,24 @@ async function replyInteraction(interaction: Command.ChatInputCommandInteraction
   } else {
     await interaction.reply(options).catch(() => null);
   }
+}
+
+function askerOf(source: AiRequestSource): { guildId: string; id: string; name: string } | null {
+  if (source.type === 'message') {
+    const { message } = source;
+    return {
+      guildId: message.guildId,
+      id: message.author.id,
+      name: message.member?.displayName ?? message.author.displayName
+    };
+  }
+  const { interaction } = source;
+  if (!interaction.inCachedGuild()) return null;
+  return {
+    guildId: interaction.guildId,
+    id: interaction.user.id,
+    name: interaction.member.displayName
+  };
 }
 
 async function createThinkingSurface(source: AiRequestSource): Promise<EditableMessage | null> {
@@ -68,7 +91,19 @@ async function createThinkingSurface(source: AiRequestSource): Promise<EditableM
 }
 
 export async function processAiRequest(options: ProcessAiRequestOptions): Promise<void> {
-  const { container, channelId, userText, source, ignoreAiEnabled, skipChannelTracking, mode, exchangeLog } = options;
+  const {
+    container,
+    channelId,
+    userText,
+    source,
+    ignoreAiEnabled,
+    skipChannelTracking,
+    conversation,
+    mode,
+    exchangeLog
+  } = options;
+  // History and the thinking lock go together: two answers at once would interleave the saved turns.
+  const useHistory = !skipChannelTracking || Boolean(conversation);
 
   const settings = await container.settings.get(container.config.guild).catch(() => null);
   if (!ignoreAiEnabled && !settings?.at(0)?.aiEnabled) {
@@ -105,7 +140,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     return;
   }
 
-  if (!skipChannelTracking) {
+  if (useHistory) {
     const acquired = await container.aiRate.setThinking(channelId);
     if (!acquired) {
       const payload = aiCardPayload(buildBusyEmbed());
@@ -120,7 +155,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
 
   const thinkingSurface = await createThinkingSurface(source);
   if (!thinkingSurface) {
-    if (!skipChannelTracking) {
+    if (useHistory) {
       await container.aiRate.clearThinking(channelId);
     }
     return;
@@ -129,7 +164,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
   const animation = startThinkingAnimation(thinkingSurface);
 
   try {
-    const history = skipChannelTracking ? [] : await container.aiConversation.getHistory(channelId);
+    const history = useHistory ? await container.aiConversation.getHistory(channelId) : [];
     const { answer, sources, sourceLinks } = await container.rag.query(userText, history, { mode });
 
     animation.stop();
@@ -137,22 +172,25 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     // Sources are shown but kept out of conversation history.
     await thinkingSurface.edit(formatAiPayload(answer + sources));
 
-    if (!skipChannelTracking) {
+    if (useHistory) {
       await container.aiConversation.addExchange(channelId, userText, answer);
       await container.aiConversation.trimChannel(channelId);
+    }
+    if (!skipChannelTracking) {
       await container.aiRate.incrementUsage(channelId);
     }
 
-    if (exchangeLog && source.type === 'message') {
+    const asker = askerOf(source);
+    if (exchangeLog && asker) {
       await container.aiConversation
         .logExchange({
-          guildId: source.message.guildId,
+          guildId: asker.guildId,
           channelId,
           kind: exchangeLog.kind,
           title: exchangeLog.title,
           ownerId: exchangeLog.ownerId,
-          askerId: source.message.author.id,
-          askerName: source.message.member?.displayName ?? source.message.author.displayName,
+          askerId: asker.id,
+          askerName: asker.name,
           question: userText,
           answer,
           sources: sourceLinks
@@ -178,7 +216,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
       })
       .catch((dbErr: unknown) => console.error('[bdfd-ai] failed to record AI failure:', dbErr));
   } finally {
-    if (!skipChannelTracking) {
+    if (useHistory) {
       await container.aiRate.clearThinking(channelId);
     }
   }
