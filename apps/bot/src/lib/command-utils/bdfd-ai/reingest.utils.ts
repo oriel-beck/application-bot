@@ -1,7 +1,7 @@
 import { Card } from '@lib/components-v2.js';
 import { Colors } from 'discord.js';
 import type { FunctionIndexDiff } from '@application-bot/bdfd-core/ai/bdscript-function-index.js';
-import type { ReingestOutcome } from '@lib/bdfd-ai/reingest.js';
+import type { ReingestOutcome } from '@application-bot/bdfd-core/ai/reingest.js';
 
 const EMBED_TITLE = 'Re-ingest';
 /** Names listed per added/removed field before "and N more". */
@@ -38,7 +38,9 @@ export function buildReingestResultEmbed(outcome: ReingestOutcome): Card {
   const embed = new Card()
     .setTitle(EMBED_TITLE)
     .setColor(reload.ready && outcome.savedFunctionIndex ? Colors.Green : Colors.Yellow)
-    .setDescription(`Done in ${formatDuration(outcome.durationMs)}. The bot is using the new data now.`)
+    .setDescription(
+      `Done in ${formatDuration(outcome.durationMs)} (ran in the API). The site and the bot are using the new data now.`
+    )
     .addFields(
       {
         name: 'Chunks',
@@ -66,7 +68,8 @@ export function buildReingestResultEmbed(outcome: ReingestOutcome): Card {
   if (!outcome.savedFunctionIndex) {
     embed.addFields({
       name: 'Warning',
-      value: 'Could not write `json/bdscript-functions.json`; the next restart will load the old list.'
+      value:
+        'Could not write `json/bdscript-functions.json`; the next restart will load the old list (is `json/` writable by the API?).'
     });
   }
   return embed;
@@ -77,6 +80,6 @@ export function buildReingestErrorEmbed(message: string): Card {
     .setTitle(EMBED_TITLE)
     .setColor(Colors.Red)
     .setDescription(
-      `Re-ingest failed; the bot keeps using the previous data.\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
+      `Re-ingest failed; the site and the bot keep using the previous data.\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
     );
 }

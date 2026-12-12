@@ -1,113 +1,54 @@
 /**
- * Re-ingest everything into Chroma and refresh the bot's in-memory caches without a restart.
- * Used by the owner `/reingest` command and the weekly re-ingest (`listeners/weekly-reingest.ts`).
- * Only one run at a time per process.
+ * The re-ingest runs in the web API (daily, and on request), so the API reloads itself. The owner
+ * `/reingest` starts it here over the compose network and follows its progress; the bot reloads
+ * its own caches when the API publishes on `REINGEST_DONE_CHANNEL` (`listeners/reingest-reload.ts`).
  */
-import { container } from '@sapphire/framework';
-import {
-  diffFunctionIndex,
-  saveBdscriptFunctionIndex,
-  type FunctionIndexDiff
-} from '@application-bot/bdfd-core/ai/bdscript-function-index.js';
-import { runIngest, type IngestProgress, type IngestStats } from '@application-bot/bdfd-core/ai/ingest-runner.js';
-import type { RagReloadResult } from '@application-bot/bdfd-core/ai/rag.service.js';
+import type { ReingestStatus } from '@application-bot/bdfd-core/ai/reingest.js';
 
-/** Redis key holding the epoch ms of the last successful re-ingest. */
-export const REINGEST_LAST_RUN_KEY = 'bdfd-ai:reingest:last';
-export const REINGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_API_URL = 'http://api:3001';
 
-export type ReingestTrigger = 'command' | 'weekly';
+export class ReingestApiError extends Error {}
 
-export interface ReingestOutcome {
-  stats: IngestStats;
-  diff: FunctionIndexDiff;
-  reload: RagReloadResult;
-  /** False when `json/bdscript-functions.json` couldn't be written (the in-memory index is still updated). */
-  savedFunctionIndex: boolean;
-  durationMs: number;
+function apiUrl(path: string): string {
+  return `${(process.env.BDFD_API_URL || DEFAULT_API_URL).replace(/\/$/, '')}${path}`;
 }
 
-export class ReingestBusyError extends Error {
-  constructor(
-    public readonly startedAt: number,
-    public readonly trigger: ReingestTrigger
-  ) {
-    super('A re-ingest is already running');
-  }
-}
+async function call(
+  method: 'GET' | 'POST',
+  fetchImpl: typeof fetch
+): Promise<{ status: number; body: ReingestStatus }> {
+  const token = process.env.INTERNAL_API_TOKEN;
+  if (!token) throw new ReingestApiError('INTERNAL_API_TOKEN is not set, so the bot cannot reach the API.');
 
-let running: { startedAt: number; trigger: ReingestTrigger } | null = null;
-
-/** The run in progress, if any. */
-export function currentReingest(): { startedAt: number; trigger: ReingestTrigger } | null {
-  return running;
-}
-
-/** Weekly schedule: due once the last successful run is at least `intervalMs` old. Unknown last run = not due. */
-export function isReingestDue(lastRunMs: number | null, nowMs: number, intervalMs = REINGEST_INTERVAL_MS): boolean {
-  return lastRunMs !== null && nowMs - lastRunMs >= intervalMs;
-}
-
-export function parseLastRun(raw: string | null): number | null {
-  if (raw === null) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
-
-/** One-line status for progress updates. */
-export function formatIngestProgress(progress: IngestProgress): string {
-  switch (progress.phase) {
-    case 'wiki':
-      return `Fetching wiki pages… ${progress.done} / ${progress.total}`;
-    case 'api':
-      return 'Fetching the BDFD API function and callback lists…';
-    case 'discord':
-      return `Fetching messages from ${progress.channels} Discord channel${progress.channels === 1 ? '' : 's'}…`;
-    case 'embed':
-      return `Embedding chunks… ${progress.done.toLocaleString('en-US')} / ${progress.total.toLocaleString('en-US')}`;
-    case 'swap':
-      return 'Swapping in the new collection…';
-  }
-}
-
-export async function getLastReingest(): Promise<number | null> {
-  return parseLastRun(await container.redis.get(REINGEST_LAST_RUN_KEY));
-}
-
-export async function setLastReingest(ms: number): Promise<void> {
-  await container.redis.set(REINGEST_LAST_RUN_KEY, String(ms));
-}
-
-/**
- * Run a full ingest into a staging collection, promote it, save the function list and reload
- * `container.rag`. Throws `ReingestBusyError` if a run is already in progress.
- */
-export async function reingest(
-  trigger: ReingestTrigger,
-  onProgress?: (progress: IngestProgress) => void
-): Promise<ReingestOutcome> {
-  if (running) throw new ReingestBusyError(running.startedAt, running.trigger);
-
-  const rag = container.rag;
-  const chroma = rag.chromaClient;
-  const openai = rag.openaiClient;
-  if (!chroma) throw new Error('The AI service has not started (no Chroma client).');
-  if (!openai) throw new Error('OPENROUTER_API_KEY is not set; embeddings cannot be built.');
-
-  const startedAt = Date.now();
-  running = { startedAt, trigger };
+  let res: Response;
   try {
-    console.log(`[bdfd-ai] Re-ingest started (${trigger})`);
-    const before = rag.bdscriptFunctionIndex;
-    const { functionIndex, stats } = await runIngest({ chroma, openai, onProgress });
-    const savedFunctionIndex = await saveBdscriptFunctionIndex(functionIndex);
-    const reload = await rag.reload(functionIndex);
-    await setLastReingest(Date.now());
-
-    const durationMs = Date.now() - startedAt;
-    console.log(`[bdfd-ai] Re-ingest finished in ${Math.round(durationMs / 1000)}s (${stats.totalChunks} chunks)`);
-    return { stats, diff: diffFunctionIndex(before, functionIndex), reload, savedFunctionIndex, durationMs };
-  } finally {
-    running = null;
+    res = await fetchImpl(apiUrl('/api/internal/reingest'), {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(method === 'POST' ? { 'content-type': 'application/json' } : {})
+      },
+      body: method === 'POST' ? JSON.stringify({ trigger: 'command' }) : undefined,
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch (err) {
+    throw new ReingestApiError(`The API is unreachable (${err instanceof Error ? err.message : String(err)}).`);
   }
+  const body = (await res.json().catch(() => null)) as (ReingestStatus & { message?: string }) | null;
+  if (!body || (res.status >= 400 && res.status !== 409)) {
+    throw new ReingestApiError(`The API refused (${res.status}): ${body?.message ?? res.statusText}`);
+  }
+  return { status: res.status, body };
+}
+
+/** Start a run. `alreadyRunning` is true when one was running already (it is returned instead). */
+export async function startReingest(
+  fetchImpl: typeof fetch = fetch
+): Promise<{ status: ReingestStatus; alreadyRunning: boolean }> {
+  const { status, body } = await call('POST', fetchImpl);
+  return { status: body, alreadyRunning: status === 409 };
+}
+
+export async function getReingestStatus(fetchImpl: typeof fetch = fetch): Promise<ReingestStatus> {
+  return (await call('GET', fetchImpl)).body;
 }

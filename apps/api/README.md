@@ -107,11 +107,16 @@ Names are unique per user (case and spacing ignored) among saved code outside th
 ## Security
 
 - `PROXY_SECRET` (optional, unused on the VPS): if set, every request except `/api/health` must carry it in `x-bdfd-proxy-secret`. Only for a frontend hosted elsewhere that proxies `/api`.
+- `/api/internal/*` (the bot's routes): need `Authorization: Bearer <INTERNAL_API_TOKEN>` (shared `.env`), answer 404 when the token isn't set or the request came through the edge Caddy (it adds `X-Forwarded-For`), so only the compose network reaches them.
 - CSRF: only JSON bodies are accepted (no `text/plain`, forms) and a state-changing request with an `Origin` other than `PUBLIC_URL` is refused; the cookie is SameSite=Lax.
+
+## Re-ingest
+
+The API runs the ingest (wiki, BDFD API and guide channels into Chroma, `src/reingest.ts`) so it reloads its own caches: **daily** (checked hourly against `bdfd-ai:reingest:last` in Redis; with no record it only starts the clock; 6 h back-off and an ntfy alert after a failed daily run), and when the bot's owner `/reingest` calls `POST /api/internal/reingest` (202 with the run, 409 with the one already running; `GET` returns the run in progress or the last one, with `progress` and then `outcome` or `error`). After a success it writes `json/bdscript-functions.json` (the shared `json/` mount must be writable by the container's `node` user, uid 1000), records the time and publishes the outcome on Redis `bdfd-ai:reingest:done`; the bot reloads on that. The Discord guide channels come from `config.json` (mounted read-only) and `BOT_TOKEN`. One run at a time, in memory: run one instance.
 
 ## Alerts (ntfy)
 
-To `NTFY_URL`/`NTFY_TOPIC`, each at most once per 6 hours: the OpenRouter key at `KEY_USAGE_ALERT_RATIO` of its limit, a balance under `LOW_BALANCE_USD` (both checked every 15 minutes), OpenRouter refusing a request (402/403), and the daily cap reached.
+To `NTFY_URL`/`NTFY_TOPIC`, each at most once per 6 hours: the OpenRouter key at `KEY_USAGE_ALERT_RATIO` of its limit, a balance under `LOW_BALANCE_USD` (both checked every 15 minutes), OpenRouter refusing a request (402/403), the daily cap reached, and a failed daily re-ingest.
 
 ## Run
 

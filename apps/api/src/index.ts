@@ -11,6 +11,7 @@ import { ModelCatalog, policyFromSettings } from './models.js';
 import { defaultSettings, SettingsService } from './settings.js';
 import { purgeExpiredCode } from './routes/artifacts.js';
 import { purgeExpiredFeedback } from './routes/feedback.js';
+import { ReingestService } from './reingest.js';
 import { buildServer } from './server.js';
 import { AccessService, SessionService, UsageService } from './services.js';
 
@@ -40,6 +41,12 @@ const discord = new DiscordClient({
 const fallbackLimits = { sessionUsd: config.DEFAULT_SESSION_USD, weeklyUsd: config.DEFAULT_WEEKLY_USD };
 const alerter = new Alerter(redis, config.NTFY_URL, config.NTFY_TOPIC);
 const settings = new SettingsService(db, defaultSettings(config));
+const reingest = new ReingestService({
+  rag,
+  redis,
+  alert: (alert) => alerter.send(alert),
+  dataDir: config.DATA_DIR
+});
 const catalog = new ModelCatalog(async () => policyFromSettings(await settings.get('models'), config.MIN_CONTEXT));
 
 const app = await buildServer({
@@ -58,7 +65,8 @@ const app = await buildServer({
   usage: new UsageService(db, settings),
   settings,
   catalog,
-  alerter
+  alerter,
+  reingest
 });
 startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
   usageRatio: config.KEY_USAGE_ALERT_RATIO,
@@ -66,6 +74,8 @@ startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
 });
 
 await app.listen({ port: config.PORT, host: config.HOST });
+// Re-ingest the wiki, BDFD API and guide channels once a day (the bot's `/reingest` runs it on demand).
+reingest.startSchedule();
 
 // The trash and replaced versions of saved code are kept 30 days, ratings 180 days.
 const purge = () =>

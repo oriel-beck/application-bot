@@ -29,6 +29,12 @@ const schema = z.object({
    */
   PROXY_SECRET: z.string().min(32).optional(),
 
+  /**
+   * Shared with the bot (`.env`): the bot's `/reingest` calls `/api/internal/*` with it over the
+   * compose network. Unset = those routes answer 404.
+   */
+  INTERNAL_API_TOKEN: z.string().min(32).optional(),
+
   DATABASE_URL: z.string(),
   REDIS_HOST: z.string().default('localhost'),
   CHROMA_URL: z.string().optional(),

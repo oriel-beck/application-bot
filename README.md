@@ -166,7 +166,7 @@ The bot and the API run their database migrations at startup. Back up the `web` 
 
 ### BDFD AI data (Chroma)
 
-`up` does not ingest. The bot re-ingests the wiki, BDFD API and guide channels **weekly**, and the owner can run **`/reingest`** at any time; both refresh the bot's caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENROUTER_API_KEY`.
+`up` does not ingest. The web API (profile `web`) re-ingests the wiki, BDFD API and guide channels **daily**, and the owner can run **`/reingest`** at any time, which asks the API to run it now (needs `INTERNAL_API_TOKEN` in `.env`, shared by both). The API and the bot both refresh their caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENROUTER_API_KEY`.
 
 ## Lint and format
 

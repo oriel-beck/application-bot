@@ -76,6 +76,7 @@ services:
       REDIS_HOST: redis
     volumes:
       - ./json:/app/json
+      - ./config.json:/app/config.json:ro
     ports:
       - 127.0.0.1:3001:3001
     depends_on:

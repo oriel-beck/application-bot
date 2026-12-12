@@ -1,17 +1,20 @@
 import { v2Message } from '@lib/components-v2.js';
-import { currentReingest, formatIngestProgress, reingest, ReingestBusyError } from '@lib/bdfd-ai/reingest.js';
+import { getReingestStatus, startReingest } from '@lib/bdfd-ai/reingest.js';
 import {
   buildReingestErrorEmbed,
   buildReingestProgressEmbed,
-  buildReingestResultEmbed,
-  formatDuration
+  buildReingestResultEmbed
 } from '@lib/command-utils/bdfd-ai/reingest.utils.js';
+import { formatIngestProgress, type ReingestRun } from '@application-bot/bdfd-core/ai/reingest.js';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { InteractionContextType, MessageFlags } from 'discord.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 
-/** Minimum gap between progress edits, to stay well clear of Discord's rate limits. */
-const PROGRESS_EDIT_INTERVAL_MS = 5_000;
+/** How often to poll the API and edit the reply, well clear of Discord's rate limits. */
+const POLL_INTERVAL_MS = 5_000;
+/** Interaction tokens last 15 minutes; stop editing a little before. */
+const MAX_FOLLOW_MS = 14 * 60 * 1000;
 
 @ApplyOptions<Command.Options>({
   name: 'reingest',
@@ -20,38 +23,44 @@ const PROGRESS_EDIT_INTERVAL_MS = 5_000;
 })
 export class ReingestCommand extends Command {
   public async chatInputRun(interaction: Command.ChatInputCommandInteraction) {
-    const inProgress = currentReingest();
-    if (inProgress) {
-      return interaction.reply({
-        content: `A re-ingest (${inProgress.trigger}) is already running, started ${formatDuration(Date.now() - inProgress.startedAt)} ago.`,
-        flags: MessageFlags.Ephemeral
-      });
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const startedAt = Date.now();
-    await interaction.reply(v2Message([buildReingestProgressEmbed('Starting…', startedAt)], { ephemeral: true }));
-
-    let lastEdit = 0;
-    const onProgress = (status: string) => {
-      const now = Date.now();
-      if (now - lastEdit < PROGRESS_EDIT_INTERVAL_MS) return;
-      lastEdit = now;
-      interaction.editReply(v2Message([buildReingestProgressEmbed(status, startedAt, now)])).catch(() => undefined);
-    };
-
+    let run: ReingestRun | null;
+    let note: string;
     try {
-      const outcome = await reingest('command', (progress) => onProgress(formatIngestProgress(progress)));
-      return interaction.editReply(v2Message([buildReingestResultEmbed(outcome)]));
+      const { status, alreadyRunning } = await startReingest();
+      run = status.run;
+      note = alreadyRunning ? `Already running (${run?.trigger}); following that run.\n` : '';
     } catch (err) {
-      const message =
-        err instanceof ReingestBusyError
-          ? 'Another re-ingest started at the same time.'
-          : err instanceof Error
-            ? err.message
-            : String(err);
-      console.error('[bdfd-ai] Re-ingest failed:', err);
-      return interaction.editReply(v2Message([buildReingestErrorEmbed(message)]));
+      return interaction.editReply(v2Message([buildReingestErrorEmbed(errorMessage(err))]));
     }
+    if (!run) return interaction.editReply(v2Message([buildReingestErrorEmbed('The API returned no run.')]));
+    const runId = run.id;
+
+    const followStarted = Date.now();
+    while (run.finishedAt === null) {
+      const status = run.progress ? formatIngestProgress(run.progress) : 'Starting…';
+      await interaction
+        .editReply(v2Message([buildReingestProgressEmbed(`${note}${status}`, run.startedAt)]))
+        .catch(() => undefined);
+      if (Date.now() - followStarted > MAX_FOLLOW_MS) return;
+      await sleep(POLL_INTERVAL_MS);
+      try {
+        const next = (await getReingestStatus()).run;
+        // The API restarted mid-run (the run is gone) or another run replaced it.
+        if (!next || next.id !== runId) {
+          return interaction.editReply(
+            v2Message([buildReingestErrorEmbed('Lost track of the run (did the API restart?). Check the API logs.')])
+          );
+        }
+        run = next;
+      } catch {
+        // A blip: try again on the next poll.
+      }
+    }
+
+    if (run.outcome) return interaction.editReply(v2Message([buildReingestResultEmbed(run.outcome)]));
+    return interaction.editReply(v2Message([buildReingestErrorEmbed(run.error ?? 'Unknown error')]));
   }
 
   public registerApplicationCommands(registry: Command.Registry) {
@@ -59,4 +68,8 @@ export class ReingestCommand extends Command {
       builder.setName(this.name).setDescription(this.description).setContexts(InteractionContextType.Guild)
     );
   }
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

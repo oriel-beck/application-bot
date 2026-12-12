@@ -20,6 +20,8 @@ import type { AccessService, SessionService, UsageService } from './services.js'
 import type { SettingsService } from './settings.js';
 import { adminRoutes } from './routes/admin.js';
 import { feedbackRoutes } from './routes/feedback.js';
+import { INTERNAL_PREFIX, internalRoutes } from './routes/internal.js';
+import type { ReingestService } from './reingest.js';
 
 export interface Deps {
   config: Config;
@@ -35,6 +37,7 @@ export interface Deps {
   settings: SettingsService;
   catalog: ModelCatalog;
   alerter: Alerter;
+  reingest: ReingestService;
 }
 
 const PUBLIC_ROUTES = new Set(['/api/health', '/api/auth/login', '/api/auth/callback', '/api/auth/logout', '/api/me']);
@@ -76,6 +79,8 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.addHook('preHandler', async (request) => {
+    // The bot's routes check their own token (`routes/internal.ts`).
+    if (request.url.startsWith(INTERNAL_PREFIX)) return;
     const token = request.cookies[SESSION_COOKIE];
     if (token) request.user = await deps.sessions.user(token);
     const route = request.routeOptions.url ?? '';
@@ -109,6 +114,7 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
   await app.register(artifactRoutes(deps));
   await app.register(adminRoutes(deps));
   await app.register(feedbackRoutes(deps));
+  await app.register(internalRoutes(deps));
   return app;
 }
 

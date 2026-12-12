@@ -78,8 +78,11 @@ services:
     environment:
       CHROMA_URL: http://chroma:8000
       REDIS_HOST: redis
+    # The API runs the re-ingest (daily and for the bot's /reingest): it writes json/ (owned by
+    # uid 1000) and reads the guide channel IDs from config.json.
     volumes:
       - ./json:/app/json
+      - ./config.json:/app/config.json:ro
     depends_on:
       chroma:
         condition: service_started
@@ -112,8 +115,9 @@ services:
     networks:
       - appbot
 
-  # Not started by `up`: the bot's `/reingest` command (and its weekly run) does the ingest and
-  # refreshes the bot's caches. For a manual run: docker compose --profile ingest run --rm ingestor
+  # Not started by `up`: the API re-ingests daily and on the bot's `/reingest`, and both reload.
+  # For a manual run: docker compose --profile ingest run --rm ingestor (running services only
+  # pick its function list up after a restart).
   ingestor:
     profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}
