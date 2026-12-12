@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { type ChromaClient, type Collection } from 'chromadb';
+import { ChromaNotFoundError, type ChromaClient, type Collection } from 'chromadb';
 import { API_FUNCTION_TOP_K, type ApiDocHit, searchApiFunctionDocs, splitApiDocHits } from './api-function-search.js';
 import { createChromaClient } from './chroma-client.js';
 import { createOpenRouterClient, DEFAULT_ANSWER_MODEL } from './openrouter.js';
@@ -362,6 +362,7 @@ export class RagService {
   private wikiIndex = new WikiPageIndex([]);
   private wikiIndexLoadedAt = 0;
   private ready = false;
+  private reloading: Promise<unknown> | null = null;
 
   constructor(options: RagServiceOptions = {}) {
     this.options = options;
@@ -439,10 +440,33 @@ export class RagService {
       return;
     }
     try {
-      this.wikiIndex = new WikiPageIndex(await loadWikiChunkRecords(this.collection));
+      this.wikiIndex = new WikiPageIndex(await this.withCollection(loadWikiChunkRecords));
       console.log(`[bdfd-ai] Wiki search index ready (${this.wikiIndex.size} pages)`);
     } catch (err) {
       console.error('[bdfd-ai] Failed to load wiki pages for search:', err);
+    }
+  }
+
+  /**
+   * Run a Chroma call on the live collection. An ingest replaces the collection (new id), and the
+   * bot and the web API are separate processes, so the one that didn't run the ingest still holds
+   * the old handle and gets ChromaNotFoundError: re-fetch it once (shared by concurrent calls) and retry.
+   */
+  private async withCollection<T>(fn: (collection: Collection) => Promise<T>): Promise<T> {
+    const collection = this.collection;
+    if (!collection) throw new Error('RAG service not ready');
+    try {
+      return await fn(collection);
+    } catch (err) {
+      if (!(err instanceof ChromaNotFoundError)) throw err;
+      if (this.collection === collection) {
+        console.warn('[bdfd-ai] Chroma collection was replaced; reloading it');
+        this.reloading ??= this.reload(this.functionIndex).finally(() => {
+          this.reloading = null;
+        });
+        await this.reloading;
+      }
+      return fn(this.collection!);
     }
   }
 
@@ -463,7 +487,8 @@ export class RagService {
   async semanticWikiSearch(query: string, limit: number, kind?: WikiPageKind): Promise<WikiSearchHit[]> {
     if (!this.openai || !this.collection) return [];
 
-    const records = await searchWikiChunkRecords(this.collection, this.openai, query, limit * 2);
+    const openai = this.openai;
+    const records = await this.withCollection((c) => searchWikiChunkRecords(c, openai, query, limit * 2));
     const hits: WikiSearchHit[] = [];
     const seen = new Set<string>();
     for (const record of records) {
@@ -521,6 +546,7 @@ export class RagService {
     if (!this.openai || !this.collection) {
       return 'Error: RAG service not ready';
     }
+    const openai = this.openai;
 
     let args: Record<string, unknown>;
     try {
@@ -533,7 +559,7 @@ export class RagService {
       const query = typeof args.query === 'string' ? args.query.trim() : '';
       if (!query) return 'Error: query is required';
 
-      const found = await searchWikiDocuments(this.collection, this.openai, query, TOOL_SEARCH_TOP_K);
+      const found = await this.withCollection((c) => searchWikiDocuments(c, openai, query, TOOL_SEARCH_TOP_K));
       mergeWikiChunks(wikiChunks, found);
 
       if (!found.length) {
@@ -550,7 +576,7 @@ export class RagService {
       }
 
       const names = rawNames.filter((n): n is string => typeof n === 'string');
-      const results = await checkBdscriptFunctions(names, this.functionIndex, this.collection);
+      const results = await this.withCollection((c) => checkBdscriptFunctions(names, this.functionIndex, c));
       return formatFunctionCheckResults(results);
     }
 
@@ -842,19 +868,18 @@ export class RagService {
     const userEarlyClosed = findEarlyClosedCalls(userCalls);
     const userArgTypeIssues = findArgTypeIssues(userMessage, this.functionIndex);
 
-    const collection = this.collection;
     const openai = this.openai;
     // Planning runs alongside the search with the user's own words; its searches follow.
     const [wikiResults, apiHits, namedDocs, plannedResults] = await Promise.all([
-      searchWikiDocuments(collection, openai, userMessage, INITIAL_TOP_K),
-      searchApiFunctionDocs(collection, openai, userMessage, API_FUNCTION_TOP_K),
-      fetchApiDocsForNames(usedNames, this.functionIndex, collection),
+      this.withCollection((c) => searchWikiDocuments(c, openai, userMessage, INITIAL_TOP_K)),
+      this.withCollection((c) => searchApiFunctionDocs(c, openai, userMessage, API_FUNCTION_TOP_K)),
+      this.withCollection((c) => fetchApiDocsForNames(usedNames, this.functionIndex, c)),
       this.planSearches(userMessage, history, run).then((planned) =>
         Promise.all(
           planned.map((query) =>
             Promise.all([
-              searchWikiDocuments(collection, openai, query, PLANNED_WIKI_TOP_K),
-              searchApiFunctionDocs(collection, openai, query, PLANNED_API_TOP_K)
+              this.withCollection((c) => searchWikiDocuments(c, openai, query, PLANNED_WIKI_TOP_K)),
+              this.withCollection((c) => searchApiFunctionDocs(c, openai, query, PLANNED_API_TOP_K))
             ]).catch((err: unknown) => {
               console.warn(`[bdfd-ai] planned search failed (${query}):`, err);
               return [[], []] as [string[], ApiDocHit[]];

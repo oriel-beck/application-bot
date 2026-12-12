@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type OpenAI from 'openai';
+import { ChromaNotFoundError } from 'chromadb';
 import type { BdfdApiArgument } from './bdfd-api.js';
 import type { BdscriptFunctionIndex } from './bdscript-function-index.js';
 import { BdscriptValidationError } from './bdscript-validation.js';
@@ -336,5 +337,41 @@ describe('final answer after tool rounds', () => {
     expect(final.messages.some((m) => m.role === 'tool' || ('tool_calls' in m && m.tool_calls))).toBe(false);
     expect(final.messages.some((m) => m.content === LAST_TOOL_ROUND_NOTE)).toBe(true);
     expect(requests[5]!.messages.some((m) => m.content === LAST_TOOL_ROUND_NOTE)).toBe(false);
+  });
+});
+
+describe('replaced Chroma collection', () => {
+  it('re-fetches the collection once when another process replaced it, and retries', async () => {
+    const service = new RagService() as unknown as Record<string, unknown>;
+    const stale = { name: 'stale' };
+    const fresh = { name: 'fresh' };
+    service.collection = stale;
+    let reloads = 0;
+    service.reload = async () => {
+      reloads++;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      service.collection = fresh;
+    };
+    const withCollection = (service.withCollection as (fn: (c: unknown) => Promise<string>) => Promise<string>).bind(
+      service
+    );
+    const search = async (c: unknown) => {
+      if (c === stale) throw new ChromaNotFoundError('The requested resource could not be found');
+      return (c as { name: string }).name;
+    };
+
+    expect(await Promise.all([withCollection(search), withCollection(search)])).toEqual(['fresh', 'fresh']);
+    expect(reloads).toBe(1);
+  });
+
+  it('passes other errors through without reloading', async () => {
+    const service = new RagService() as unknown as Record<string, unknown>;
+    service.collection = {};
+    let reloads = 0;
+    service.reload = async () => void reloads++;
+    const withCollection = (service.withCollection as (fn: () => Promise<never>) => Promise<never>).bind(service);
+
+    await expect(withCollection(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(reloads).toBe(0);
   });
 });
