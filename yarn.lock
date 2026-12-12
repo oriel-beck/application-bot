@@ -13,6 +13,7 @@ __metadata:
     "@application-bot/db": "workspace:^"
     "@fastify/cookie": ^11.1.5
     "@types/pg": ^8.23.1
+    croner: ^11.1.0
     drizzle-kit: ^0.31.11
     drizzle-orm: ^0.45.4
     fastify: ^5.12.8
@@ -2911,6 +2912,13 @@ __metadata:
   version: 2.0.2
   resolution: "cookie@npm:2.0.2"
   checksum: 58f5603ddd0ed8a939dbe0e22e5e59f8f551a8c68cfe57954c4313ca88f8620758c7aee982c222478753006a9a3143a4d7d46d0d32b787ea1c80ab69e69fd871
+  languageName: node
+  linkType: hard
+
+"croner@npm:^11.1.0":
+  version: 11.1.0
+  resolution: "croner@npm:11.1.0"
+  checksum: 9ad7bcb2041d1acae627542e5a945cdbd10b7b3974f20c3277abdceb9269af67a2bf051e570cd47963ebd61fe3cc69b39e64cfa3b264223c3d646c4462e1401c
   languageName: node
   linkType: hard
 

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Redis } from 'ioredis';
 import type { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
-import {
-  REINGEST_DONE_CHANNEL,
-  REINGEST_INTERVAL_MS,
-  REINGEST_LAST_RUN_KEY
-} from '@application-bot/bdfd-core/ai/reingest.js';
+import { REINGEST_DONE_CHANNEL, REINGEST_LAST_RUN_KEY } from '@application-bot/bdfd-core/ai/reingest.js';
 import type { Alert } from './alerts.js';
 import { ReingestBusyError, ReingestService, type ReingestDeps } from './reingest.js';
 
@@ -19,8 +15,8 @@ const stats = {
   functionCount: 1
 };
 
-function setup(options: { fail?: boolean; lastRun?: string; now?: number } = {}) {
-  const store = new Map<string, string>(options.lastRun ? [[REINGEST_LAST_RUN_KEY, options.lastRun]] : []);
+function setup(options: { fail?: boolean; now?: number } = {}) {
+  const store = new Map<string, string>();
   const published: [string, string][] = [];
   const alerts: Alert[] = [];
   let reloads = 0;
@@ -87,26 +83,36 @@ describe('ReingestService', () => {
     expect(t.store.has(REINGEST_LAST_RUN_KEY)).toBe(false);
   });
 
-  it('only starts the clock when no run was recorded', async () => {
-    const t = setup({ now: 5_000 });
-    await t.service.checkDaily();
-    expect(t.store.get(REINGEST_LAST_RUN_KEY)).toBe('5000');
-    expect(t.service.status().run).toBeNull();
+  it('alerts when the daily run fails', async () => {
+    const t = setup({ fail: true });
+    t.release();
+    await t.service.runDaily();
+    expect(t.service.status().run).toMatchObject({ trigger: 'daily', error: 'wiki down' });
+    expect(t.alerts.map((a) => a.key)).toEqual(['reingest-failed']);
   });
 
-  it('runs once a day and alerts when the daily run fails', async () => {
-    const now = 10 * REINGEST_INTERVAL_MS;
-    const notDue = setup({ lastRun: String(now - REINGEST_INTERVAL_MS + 1), now });
-    await notDue.service.checkDaily();
-    expect(notDue.service.status().run).toBeNull();
-
-    const t = setup({ lastRun: String(now - REINGEST_INTERVAL_MS), now, fail: true });
+  it('skips the daily run while another run is going', async () => {
+    const t = setup();
+    const { run, done } = t.service.start('command');
+    await t.service.runDaily();
+    expect(t.service.status().run?.id).toBe(run.id);
     t.release();
-    await t.service.checkDaily();
-    expect(t.service.status().run).toMatchObject({ trigger: 'daily', error: 'wiki down' });
-    expect(t.alerts).toHaveLength(1);
-    // Backs off after a failure instead of retrying every hour.
-    await t.service.checkDaily();
-    expect(t.alerts).toHaveLength(1);
+    await done;
+  });
+
+  it('schedules the daily run at midnight in the given time zone', () => {
+    const job = setup().service.startSchedule('0 0 * * *', 'Asia/Jerusalem');
+    try {
+      const next = job.nextRun()!;
+      const local = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jerusalem',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      }).format(next);
+      expect(local).toBe('00:00');
+    } finally {
+      job.stop();
+    }
   });
 });

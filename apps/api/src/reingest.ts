@@ -1,30 +1,24 @@
 /**
  * Runs the re-ingest (wiki, BDFD API and guide channels into Chroma) inside the API, so the API
- * reloads its own caches. Started daily and by the bot's `/reingest` (`routes/internal.ts`).
+ * reloads its own caches. Started by a daily cron (midnight Israel time by default) and by the
+ * bot's `/reingest` (`routes/internal.ts`).
  * After a successful run it publishes on `REINGEST_DONE_CHANNEL`, and the bot reloads too.
  * One run at a time (run a single API instance).
  */
 import { randomUUID } from 'node:crypto';
+import { Cron } from 'croner';
 import type { Redis } from 'ioredis';
 import { diffFunctionIndex, saveBdscriptFunctionIndex } from '@application-bot/bdfd-core/ai/bdscript-function-index.js';
 import { runIngest as defaultRunIngest } from '@application-bot/bdfd-core/ai/ingest-runner.js';
 import type { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
 import {
-  isReingestDue,
-  parseLastRun,
   REINGEST_DONE_CHANNEL,
-  REINGEST_INTERVAL_MS,
   REINGEST_LAST_RUN_KEY,
   type ReingestRun,
   type ReingestStatus,
   type ReingestTrigger
 } from '@application-bot/bdfd-core/ai/reingest.js';
 import type { Alert } from './alerts.js';
-
-/** How often to check whether the daily run is due (the last run time is kept in Redis). */
-const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-/** After a failed daily run, wait this long before trying again. */
-const RETRY_AFTER_FAILURE_MS = 6 * 60 * 60 * 1000;
 
 export class ReingestBusyError extends Error {
   constructor(readonly run: ReingestRun) {
@@ -46,7 +40,6 @@ export interface ReingestDeps {
 export class ReingestService {
   private current: ReingestRun | null = null;
   private last: ReingestRun | null = null;
-  private lastFailure = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly deps: ReingestDeps) {}
 
@@ -122,34 +115,29 @@ export class ReingestService {
   }
 
   /** Daily run: due once the last successful run is a day old. */
-  async checkDaily(): Promise<void> {
-    const now = (this.deps.now ?? Date.now)();
-    if (this.current || now - this.lastFailure < RETRY_AFTER_FAILURE_MS) return;
-    const lastRun = parseLastRun(await this.deps.redis.get(REINGEST_LAST_RUN_KEY));
-    if (lastRun === null) {
-      // No record yet: start the clock rather than ingesting on startup (`/reingest` builds the data).
-      await this.deps.redis.set(REINGEST_LAST_RUN_KEY, String(now));
+  /** The scheduled run; skipped while another run is going. Alerts on failure. */
+  async runDaily(): Promise<void> {
+    if (this.current) {
+      console.log('[bdfd-ai] Daily re-ingest skipped: a run is already going');
       return;
     }
-    if (!isReingestDue(lastRun, now, REINGEST_INTERVAL_MS)) return;
-
     const run = await this.start('daily').done;
     if (run.error) {
-      this.lastFailure = (this.deps.now ?? Date.now)();
       await this.deps.alert({
         key: 'reingest-failed',
         title: 'BDFD AI: daily re-ingest failed',
-        message: `${run.error.slice(0, 500)}\nThe site and the bot keep the previous data. Retrying in 6 h.`,
+        message: `${run.error.slice(0, 500)}\nThe site and the bot keep the previous data. Next try at the next scheduled run, or run /reingest.`,
         priority: 'high'
       });
     }
   }
 
-  startSchedule(): void {
-    const check = () =>
-      this.checkDaily().catch((err: unknown) => console.error('[bdfd-ai] Daily re-ingest check failed:', err));
-    // First check a minute after start, once the RAG service has connected.
-    setTimeout(check, 60_000).unref();
-    setInterval(check, CHECK_INTERVAL_MS).unref();
+  /** Run `runDaily` on a cron schedule (e.g. `0 0 * * *` in `Asia/Jerusalem`). Returns the job. */
+  startSchedule(pattern: string, timezone: string): Cron {
+    const job = new Cron(pattern, { timezone, protect: true }, () =>
+      this.runDaily().catch((err: unknown) => console.error('[bdfd-ai] Daily re-ingest failed to start:', err))
+    );
+    console.log(`[bdfd-ai] Daily re-ingest scheduled (${pattern}, ${timezone}); next ${job.nextRun()?.toISOString()}`);
+    return job;
   }
 }

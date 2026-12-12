@@ -74,8 +74,8 @@ startOpenRouterMonitor(alerter, config.OPENROUTER_API_KEY, {
 });
 
 await app.listen({ port: config.PORT, host: config.HOST });
-// Re-ingest the wiki, BDFD API and guide channels once a day (the bot's `/reingest` runs it on demand).
-reingest.startSchedule();
+// Re-ingest the wiki, BDFD API and guide channels daily (the bot's `/reingest` runs it on demand).
+reingest.startSchedule(config.REINGEST_CRON, config.REINGEST_TIMEZONE);
 
 // The trash and replaced versions of saved code are kept 30 days, ratings 180 days.
 const purge = () =>

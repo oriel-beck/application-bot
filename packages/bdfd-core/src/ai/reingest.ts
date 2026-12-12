@@ -1,5 +1,5 @@
 /**
- * Re-ingest shared by the web API (which runs it: daily, and on request from the bot's `/reingest`)
+ * Re-ingest shared by the web API (which runs it: a daily cron, and on request from the bot's `/reingest`)
  * and the bot (which starts it over HTTP, shows the progress and reloads its caches when the API
  * announces a finished run on Redis).
  */
@@ -11,7 +11,6 @@ import type { RagReloadResult } from './rag.service.js';
 export const REINGEST_LAST_RUN_KEY = 'bdfd-ai:reingest:last';
 /** Redis channel the API publishes on after a successful re-ingest (payload: `ReingestOutcome` JSON). */
 export const REINGEST_DONE_CHANNEL = 'bdfd-ai:reingest:done';
-export const REINGEST_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export type ReingestTrigger = 'command' | 'daily';
 
@@ -40,17 +39,6 @@ export interface ReingestRun {
 export interface ReingestStatus {
   running: boolean;
   run: ReingestRun | null;
-}
-
-/** Due once the last successful run is at least `intervalMs` old. Unknown last run = not due. */
-export function isReingestDue(lastRunMs: number | null, nowMs: number, intervalMs = REINGEST_INTERVAL_MS): boolean {
-  return lastRunMs !== null && nowMs - lastRunMs >= intervalMs;
-}
-
-export function parseLastRun(raw: string | null): number | null {
-  if (raw === null) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 /** One-line status for progress updates. */

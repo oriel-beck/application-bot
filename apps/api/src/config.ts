@@ -35,6 +35,10 @@ const schema = z.object({
    */
   INTERNAL_API_TOKEN: z.string().min(32).optional(),
 
+  /** When the API re-ingests the wiki, BDFD API and guide channels (cron pattern, in REINGEST_TIMEZONE). */
+  REINGEST_CRON: z.string().default('0 0 * * *'),
+  REINGEST_TIMEZONE: z.string().default('Asia/Jerusalem'),
+
   DATABASE_URL: z.string(),
   REDIS_HOST: z.string().default('localhost'),
   CHROMA_URL: z.string().optional(),
