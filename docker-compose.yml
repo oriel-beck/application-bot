@@ -59,10 +59,8 @@ services:
     networks:
       - appbot
 
-  # The BDFD AI website's API. Not started by `up` until configured:
-  #   docker compose --profile web up -d api web
+  # Internal API (not published): the bot's /reingest calls it, and it re-ingests daily.
   api:
-    profiles: ['web']
     image: ${APPBOT_API_IMAGE:-ghcr.io/oriel-beck/application-bot-api:latest}
     build:
       context: .
@@ -70,15 +68,12 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-      - .env.api
     environment:
       CHROMA_URL: http://chroma:8000
       REDIS_HOST: redis
     volumes:
       - ./json:/app/json
       - ./config.json:/app/config.json:ro
-    ports:
-      - 127.0.0.1:3001:3001
     depends_on:
       postgres:
         condition: service_started
@@ -86,19 +81,6 @@ services:
         condition: service_started
       chroma:
         condition: service_started
-    networks:
-      - appbot
-
-  # The BDFD AI website's frontend (Next.js). The edge Caddy sends /api/* to `api` and the rest here.
-  web:
-    profiles: ['web']
-    image: ${APPBOT_WEB_IMAGE:-ghcr.io/oriel-beck/application-bot-web:latest}
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    restart: unless-stopped
-    ports:
-      - 127.0.0.1:3000:3000
     networks:
       - appbot
 
@@ -115,8 +97,8 @@ services:
     networks:
       - appbot
 
-  # Not started by `up`: the bot's `/reingest` command (and its weekly run) does the ingest and
-  # refreshes the bot's caches. For a manual run: docker compose --profile ingest run --rm ingestor
+  # Not started by `up`: the API re-ingests daily and on the bot's `/reingest`, and the bot reloads.
+  # For a manual run: docker compose --profile ingest run --rm ingestor
   ingestor:
     profiles: ['ingest']
     image: ${APPBOT_IMAGE:-ghcr.io/oriel-beck/application-bot:latest}

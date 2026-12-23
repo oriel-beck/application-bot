@@ -9,7 +9,6 @@ import type TranscriptManager from 'modules/transcripts/managers/transcriptManag
 import type { RagService } from '@application-bot/bdfd-core/ai/rag.service.js';
 import type AiRateManager from './modules/bdfd-ai/managers/ai-rate.manager.js';
 import type AiConversationManager from './modules/bdfd-ai/managers/ai-conversation.manager.js';
-import type AiAccessManager from './modules/bdfd-ai/managers/ai-access.manager.js';
 
 declare module '@sapphire/pieces' {
   interface Container {
@@ -24,6 +23,5 @@ declare module '@sapphire/pieces' {
     rag: RagService;
     aiRate: AiRateManager;
     aiConversation: AiConversationManager;
-    aiAccess: AiAccessManager;
   }
 }

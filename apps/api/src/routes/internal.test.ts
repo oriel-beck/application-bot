@@ -15,9 +15,9 @@ describe('checkInternalRequest', () => {
     expect(() => checkInternalRequest(request({}), TOKEN)).toThrow('Bad internal token');
   });
 
-  it('hides the routes from requests through the edge proxy, and when no token is configured', () => {
-    const viaCaddy = request({ authorization: `Bearer ${TOKEN}`, 'x-forwarded-for': '1.2.3.4' });
-    expect(() => checkInternalRequest(viaCaddy, TOKEN)).toThrow('Not found');
+  it('hides the routes from requests through a reverse proxy, and when no token is configured', () => {
+    const viaProxy = request({ authorization: `Bearer ${TOKEN}`, 'x-forwarded-for': '1.2.3.4' });
+    expect(() => checkInternalRequest(viaProxy, TOKEN)).toThrow('Not found');
     expect(() => checkInternalRequest(request({ authorization: `Bearer ${TOKEN}` }), undefined)).toThrow('Not found');
   });
 });

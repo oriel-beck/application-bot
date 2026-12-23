@@ -5,12 +5,12 @@ import { HttpError, parse } from '../http.js';
 import { ReingestBusyError } from '../reingest.js';
 import type { Deps } from '../server.js';
 
-/** Routes the bot calls over the compose network (`http://api:3001`), never the browser. */
+/** Routes the bot calls over the compose network (`http://api:3001`). */
 export const INTERNAL_PREFIX = '/api/internal/';
 
 /**
- * Needs `Authorization: Bearer <INTERNAL_API_TOKEN>`, and refuses anything that came through the
- * edge Caddy (it adds X-Forwarded-For), so the routes only answer on the compose network.
+ * Needs `Authorization: Bearer <INTERNAL_API_TOKEN>`. The API isn't published; as a second guard,
+ * anything that came through a reverse proxy (X-Forwarded-For) is refused.
  */
 export function checkInternalRequest(request: FastifyRequest, token: string | undefined) {
   if (!token) throw new HttpError(404, 'not_found', 'Not found.');

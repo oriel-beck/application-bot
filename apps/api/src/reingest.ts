@@ -114,7 +114,6 @@ export class ReingestService {
     return { run, done };
   }
 
-  /** Daily run: due once the last successful run is a day old. */
   /** The scheduled run; skipped while another run is going. Alerts on failure. */
   async runDaily(): Promise<void> {
     if (this.current) {
@@ -126,7 +125,7 @@ export class ReingestService {
       await this.deps.alert({
         key: 'reingest-failed',
         title: 'BDFD AI: daily re-ingest failed',
-        message: `${run.error.slice(0, 500)}\nThe site and the bot keep the previous data. Next try at the next scheduled run, or run /reingest.`,
+        message: `${run.error.slice(0, 500)}\nThe bot keeps the previous data. Next try at the next scheduled run, or run /reingest.`,
         priority: 'high'
       });
     }

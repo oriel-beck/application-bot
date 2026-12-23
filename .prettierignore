@@ -5,5 +5,3 @@ drizzle
 yarn.lock
 *.gz
 docs/legal
-.next
-next-env.d.ts

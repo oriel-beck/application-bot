@@ -1,6 +1,6 @@
 /**
  * Compare chat models on a set of questions, through the real answer loop (wiki retrieval, tools,
- * validation and repair), to choose the web chat's recommended models.
+ * validation and repair), to choose the bot's answer model.
  *
  *   node packages/bdfd-core/dist/scripts/eval-models.js \
  *     --questions eval/questions.json --models openai/gpt-4o-mini,anthropic/claude-haiku-5.5 [--out eval/report]
@@ -118,7 +118,6 @@ async function runOne(rag: RagService, model: string, question: EvalQuestion, ma
   const started = Date.now();
   try {
     const res = await rag.query(question.question, [], {
-      mode: 'chat',
       model,
       maxTokens,
       signal: AbortSignal.timeout(QUESTION_TIMEOUT_MS)

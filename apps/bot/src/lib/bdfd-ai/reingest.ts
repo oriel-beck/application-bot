@@ -1,5 +1,5 @@
 /**
- * The re-ingest runs in the web API (daily, and on request), so the API reloads itself. The owner
+ * The re-ingest runs in the API (daily, and on request), so the API reloads itself. The owner
  * `/reingest` starts it here over the compose network and follows its progress; the bot reloads
  * its own caches when the API publishes on `REINGEST_DONE_CHANNEL` (`listeners/reingest-reload.ts`).
  */

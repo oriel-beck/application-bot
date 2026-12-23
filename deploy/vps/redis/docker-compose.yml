@@ -1,4 +1,4 @@
-# Shared Redis (application-bot, the BDFD AI website API). Start before the apps.
+# Shared Redis (application-bot, its API). Start before the apps.
 #
 #   docker compose -f deploy/vps/redis/docker-compose.yml up -d --wait
 #

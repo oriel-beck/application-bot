@@ -17,8 +17,8 @@
     <meta name="twitter:card" content="summary" />
     <link rel="canonical" href="https://oriel-beck.github.io/application-bot/legal/privacy-policy.html" />
     <meta name="theme-color" content="#5865F2" />
-    <!-- Discord link preview card: https://docs.discord.com/developers/link-previews/component-embeds (max 3,000 bytes; checked by apps/web/src/lib/discord-embed.test.ts) -->
-    <script id="discord:component-embed" type="application/json">{"component":{"type":17,"accent_color":5793266,"components":[{"type":10,"content":"## Privacy Policy\nApplication Bot · Last updated December 9, 2026"},{"type":14,"divider":true,"spacing":1},{"type":10,"content":"- **What it stores:** staff applications, reports and blacklist entries, ticket transcripts, AI questions and answers, indexed tips\n- **Where:** its own database, cache and search index; AI requests go through OpenRouter\n- **Not done:** no selling your data, and no training models on your messages\n- **Deletion:** ask the operator or BDFD staff to see or delete your data"},{"type":1,"components":[{"type":2,"style":5,"label":"Read the Privacy Policy","url":"https://oriel-beck.github.io/application-bot/legal/privacy-policy.html"},{"type":2,"style":5,"label":"Terms of Service","url":"https://oriel-beck.github.io/application-bot/legal/terms-of-service.html"}]},{"type":10,"content":"-# Private bot for the Bot Designer for Discord server · Not an official Bot Designer product"}]}}</script>
+    <!-- Discord link preview card: https://docs.discord.com/developers/link-previews/component-embeds (max 3,000 bytes; checked by apps/bot/src/lib/docs-embed.test.ts) -->
+    <script id="discord:component-embed" type="application/json">{"component":{"type":17,"accent_color":5793266,"components":[{"type":10,"content":"## Privacy Policy\nApplication Bot · Last updated December 23, 2026"},{"type":14,"divider":true,"spacing":1},{"type":10,"content":"- **What it stores:** staff applications, reports and blacklist entries, ticket transcripts, AI questions and answers, indexed tips\n- **Where:** its own database, cache and search index; AI requests go through OpenRouter\n- **Not done:** no selling your data, and no training models on your messages\n- **Deletion:** ask the operator or BDFD staff to see or delete your data"},{"type":1,"components":[{"type":2,"style":5,"label":"Read the Privacy Policy","url":"https://oriel-beck.github.io/application-bot/legal/privacy-policy.html"},{"type":2,"style":5,"label":"Terms of Service","url":"https://oriel-beck.github.io/application-bot/legal/terms-of-service.html"}]},{"type":10,"content":"-# Private bot for the Bot Designer for Discord server · Not an official Bot Designer product"}]}}</script>
   </head>
   <body>
     <header class="wrap">
@@ -31,7 +31,7 @@
       </nav>
       <div class="meta">
         <div><strong>Effective date:</strong> August 11, 2026</div>
-        <div><strong>Last updated:</strong> December 9, 2026</div>
+        <div><strong>Last updated:</strong> December 23, 2026</div>
         <div>
           <strong>Application:</strong> Application Bot (private Discord bot for the Bot Designer for Discord community)
         </div>
@@ -118,7 +118,6 @@
         </li>
         <li>Temporary conversation turns (user and assistant messages) for mention and reply context in a channel</li>
         <li>Usage / rate-limit counters and related Redis keys</li>
-        <li>Answered questions from mentions and replies in support posts, international support posts and tickets (question, answer, post title, who asked), logged so they appear in your chats on the <a href="https://bdfd-ai.com">BDFD AI website</a>. The site has its own <a href="https://bdfd-ai.com/privacy">privacy policy</a></li>
       </ul>
       <p>
         AI conversation history for a channel may be cleared when the ticket/thread is closed or cleaned up, when an
@@ -247,10 +246,6 @@
           <tr>
             <td>AI conversation turns</td>
             <td>Cleared on channel cleanup, owner delete, or inactivity sweep; not used as permanent chat archives</td>
-          </tr>
-          <tr>
-            <td>AI answers logged for the website</td>
-            <td>Copied into your website chats when you open the site; deleted after 30 days if never copied</td>
           </tr>
           <tr>
             <td>Redis keys</td>

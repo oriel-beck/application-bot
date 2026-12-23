@@ -61,7 +61,7 @@ export class Alerter {
     console.warn(`[alert] ${alert.title}: ${alert.message}`);
     if (!this.topic) return;
     try {
-      const fresh = await this.redis.set(`bdfd-web:alert:${alert.key}`, '1', 'EX', cooldownSeconds, 'NX');
+      const fresh = await this.redis.set(`bdfd-ai:alert:${alert.key}`, '1', 'EX', cooldownSeconds, 'NX');
       if (!fresh) return;
       await fetch(`${this.ntfyUrl.replace(/\/$/, '')}/${this.topic}`, {
         method: 'POST',

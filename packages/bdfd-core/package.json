@@ -2,7 +2,7 @@
   "name": "@application-bot/bdfd-core",
   "version": "1.0.0",
   "private": true,
-  "description": "BDFD AI core shared by the bot and the web API: RAG answer loop, BDScript validator and simulator, wiki/function indexes and ingest",
+  "description": "BDFD AI core shared by the bot and the API: RAG answer loop, BDScript validator and simulator, wiki/function indexes and ingest",
   "type": "module",
   "exports": {
     "./*.js": {

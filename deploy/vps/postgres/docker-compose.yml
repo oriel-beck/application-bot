@@ -1,5 +1,4 @@
-# Shared Postgres (TimescaleDB). application-bot's database is `appbot`; the BDFD AI website's
-# tables are in its `web` schema. Long-lived data: start before the apps.
+# Shared Postgres (TimescaleDB). application-bot's database is `appbot`. Long-lived data: start before the apps.
 #
 #   docker compose -f deploy/vps/postgres/docker-compose.yml up -d --wait
 #

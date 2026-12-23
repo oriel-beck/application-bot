@@ -50,6 +50,13 @@
       "when": 1796723887556,
       "tag": "0006_ai_access_and_exchange_log",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798001926425,
+      "tag": "0007_drop_website_tables",
+      "breakpoints": true
     }
   ]
 }

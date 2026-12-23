@@ -6,14 +6,13 @@ Hopefully v5 will be stateless...
 
 Yarn workspaces monorepo:
 
-- `apps/bot/` — the Discord bot (`src/`, `drizzle/`, `Dockerfile`). Its AI answers go through OpenRouter, like the website.
-- `apps/api/` — the BDFD AI website's API (`apps/api/README.md`); image `ghcr.io/oriel-beck/application-bot-api`.
-- `apps/web/` — the BDFD AI website's frontend, https://bdfd-ai.com (Next.js, `apps/web/README.md`); image `ghcr.io/oriel-beck/application-bot-web`.
+- `apps/bot/` — the Discord bot (`src/`, `drizzle/`, `Dockerfile`). Its AI answers go through OpenRouter.
+- `apps/api/` — the bot's internal API (`apps/api/README.md`): runs the BDFD AI re-ingest; image `ghcr.io/oriel-beck/application-bot-api`.
 - `packages/bdfd-core/` — the BDFD AI core (RAG answer loop, OpenRouter client and default model, BDScript validator and simulator, wiki/function indexes, ingest), shared by the bot and the API.
-- `packages/db/` — the database tables of both apps (`bot-schema.ts`, `web-schema.ts`) and the website access rules store used by `/ai-access` and the admin pages.
+- `packages/db/` — the bot's database tables (`bot-schema.ts`).
 - Repo root — compose files, `json/`, `config.json`, `.env`, shared tooling config.
 
-From the root: `yarn install`, `yarn build`, `yarn typecheck`, `yarn test`, `yarn lint`. Build single apps with `yarn build:bot`, `yarn build:api`, `yarn build:web` (not `yarn workspace … build`: `swc` is a root dependency).
+From the root: `yarn install`, `yarn build`, `yarn typecheck`, `yarn test`, `yarn lint`. Build single apps with `yarn build:bot`, `yarn build:api` (not `yarn workspace … build`: `swc` is a root dependency).
 
 ## Requirements
 
@@ -36,9 +35,13 @@ POSTGRES_DB=appbot
 OWNER=YOUR_DISCORD_ID
 REDIS_HOST=redis
 OPENROUTER_API_KEY=*****
-# Optional: answer model (default google/gemini-3.1-flash-lite, the website's default)
+# Optional: answer model (default google/gemini-3.1-flash-lite)
 # BOT_AI_MODEL=google/gemini-3.1-flash-lite
 CHROMA_URL=http://chroma:8000
+# Shared by the bot and the API, for /reingest (openssl rand -hex 32)
+INTERNAL_API_TOKEN=*****
+# Optional: API alerts to an ntfy topic
+# NTFY_TOPIC=
 ```
 
 2. Create a config file named `config.json` in the main directory. Required IDs must be Discord snowflakes (digits only). Empty strings and placeholders fail startup validation.
@@ -118,7 +121,7 @@ Optional channel keys may be omitted: `variable_guides`, `limiter_guides`, `faq`
 
 ## Images (GitHub Packages)
 
-Three images are published to GitHub Container Registry: the bot [`ghcr.io/oriel-beck/application-bot`](https://github.com/oriel-beck/application-bot/pkgs/container/application-bot), the website API `ghcr.io/oriel-beck/application-bot-api` and the frontend `ghcr.io/oriel-beck/application-bot-web` (overrides `APPBOT_API_IMAGE`, `APPBOT_WEB_IMAGE`).
+Two images are published to GitHub Container Registry: the bot [`ghcr.io/oriel-beck/application-bot`](https://github.com/oriel-beck/application-bot/pkgs/container/application-bot) and its API `ghcr.io/oriel-beck/application-bot-api` (override `APPBOT_API_IMAGE`).
 
 Pushes to `v4` / `main` and version tags (`v1.2.3`) build and push via [`.github/workflows/publish-image.yml`](.github/workflows/publish-image.yml). Tags include `latest`, the branch name, and the git SHA.
 
@@ -151,22 +154,20 @@ docker compose up --build
 
 ### VPS / shared infra (uses existing Postgres + Redis)
 
-1. Ensure the shared services are running on the VPS (`postgres` and `redis` on network `infra`, the edge Caddy on network `edge`; see `deploy/vps/README.md`).
-2. Put the website API's settings in `.env.api` (from `.env.api.example`).
-3. Build from the checkout and start the bot, API and website (`web` profile):
+1. Ensure the shared services are running on the VPS (`postgres` and `redis` on network `infra`; see `deploy/vps/README.md`).
+2. Build from the checkout and start the bot and the API:
 
 ```bash
 git pull --ff-only
-docker compose -f docker-compose.infra.yml --profile web build appbot api web
-docker compose -f docker-compose.infra.yml --profile web up -d appbot api web
+docker compose -f docker-compose.infra.yml build appbot api
+docker compose -f docker-compose.infra.yml up -d appbot api
 ```
 
-The bot and the API run their database migrations at startup. Back up the `web` schema before deploying an API migration:
-`docker exec ai-bot-postgres pg_dump -U bot -d appbot -n web | gzip > /root/backups/appbot-web-$(date +%Y%m%d-%H%M).sql.gz`.
+The bot runs its database migrations at startup.
 
 ### BDFD AI data (Chroma)
 
-`up` does not ingest. The web API (profile `web`) re-ingests the wiki, BDFD API and guide channels **daily at midnight Israel time** (`REINGEST_CRON` / `REINGEST_TIMEZONE`), and the owner can run **`/reingest`** at any time, which asks the API to run it now (needs `INTERNAL_API_TOKEN` in `.env`, shared by both). The API and the bot both refresh their caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENROUTER_API_KEY`.
+`up` does not ingest. The API re-ingests the wiki, BDFD API and guide channels **daily at midnight Israel time** (`REINGEST_CRON` / `REINGEST_TIMEZONE`), and the owner can run **`/reingest`** at any time, which asks the API to run it now (needs `INTERNAL_API_TOKEN` in `.env`, shared by both). The bot refreshes its caches without a restart. On a fresh install run `/reingest` once (or `docker compose --profile ingest run --rm ingestor` before starting the bot). Needs `OPENROUTER_API_KEY`.
 
 ## Lint and format
 

@@ -1,5 +1,5 @@
 /**
- * Re-ingest shared by the web API (which runs it: a daily cron, and on request from the bot's `/reingest`)
+ * Re-ingest shared by the API (which runs it: a daily cron, and on request from the bot's `/reingest`)
  * and the bot (which starts it over HTTP, shows the progress and reloads its caches when the API
  * announces a finished run on Redis).
  */

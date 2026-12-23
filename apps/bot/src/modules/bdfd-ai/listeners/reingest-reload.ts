@@ -3,7 +3,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 
 /**
- * The re-ingest runs in the web API. When it finishes, the API publishes on Redis; reload the
+ * The re-ingest runs in the API. When it finishes, the API publishes on Redis; reload the
  * bot's caches then (the Chroma handle, the `/search wiki` index, and the function list the API
  * wrote to the shared `json/`).
  */

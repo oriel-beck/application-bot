@@ -2,7 +2,7 @@
   "name": "@application-bot/db",
   "version": "1.0.0",
   "private": true,
-  "description": "Database tables shared by the bot and the web API (the bot's public schema and the API's web schema), and the website access rules both of them change",
+  "description": "Database tables of the bot",
   "type": "module",
   "exports": {
     "./*.js": {

@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COMPONENT_EMBEDS, type ComponentEmbed, type DiscordComponent } from './discord-embed';
+
+interface DiscordComponent {
+  type: number;
+  [key: string]: unknown;
+}
+
+interface ComponentEmbed {
+  component: DiscordComponent;
+}
 
 const ALLOWED_TYPES = new Set([1, 2, 9, 10, 11, 12, 14, 17]);
 const BUTTON_KEYS = new Set(['id', 'type', 'url', 'style', 'label', 'emoji', 'disabled']);
@@ -36,13 +44,7 @@ function expectValid(embed: ComponentEmbed, bytes: number) {
   }
 }
 
-describe('Discord component embeds', () => {
-  for (const [page, embed] of Object.entries(COMPONENT_EMBEDS)) {
-    it(`bdfd-ai.com ${page} card is valid`, () => {
-      expectValid(embed, Buffer.byteLength(JSON.stringify(embed)));
-    });
-  }
-
+describe('docs link-preview cards', () => {
   // The bot's GitHub Pages site (docs/) carries its cards inline.
   for (const page of ['index.html', 'legal/index.html', 'legal/privacy-policy.html', 'legal/terms-of-service.html']) {
     it(`GitHub Pages ${page} card is valid and in <head>`, () => {

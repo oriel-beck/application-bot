@@ -43,8 +43,7 @@ export class BdfdAiMessageCreateListener extends Listener<typeof Events.MessageC
       container: this.container,
       channelId: channel.id,
       userText,
-      source: { type: 'message', message },
-      exchangeLog: { kind, ownerId: authorId, title: textChannel.name }
+      source: { type: 'message', message }
     });
   }
 }

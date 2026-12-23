@@ -39,7 +39,7 @@ export function buildReingestResultEmbed(outcome: ReingestOutcome): Card {
     .setTitle(EMBED_TITLE)
     .setColor(reload.ready && outcome.savedFunctionIndex ? Colors.Green : Colors.Yellow)
     .setDescription(
-      `Done in ${formatDuration(outcome.durationMs)} (ran in the API). The site and the bot are using the new data now.`
+      `Done in ${formatDuration(outcome.durationMs)} (ran in the API). The bot is using the new data now.`
     )
     .addFields(
       {
@@ -80,6 +80,6 @@ export function buildReingestErrorEmbed(message: string): Card {
     .setTitle(EMBED_TITLE)
     .setColor(Colors.Red)
     .setDescription(
-      `Re-ingest failed; the site and the bot keep using the previous data.\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
+      `Re-ingest failed; the bot keeps using the previous data.\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
     );
 }

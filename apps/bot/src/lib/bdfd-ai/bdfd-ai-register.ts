@@ -6,7 +6,7 @@ import {
   DEFAULT_FINAL_REASONING_TOKENS
 } from '@application-bot/bdfd-core/ai/openrouter.js';
 
-/** Answers go through OpenRouter (`OPENROUTER_API_KEY`), with the website's default model unless `BOT_AI_MODEL` is set. */
+/** Answers go through OpenRouter (`OPENROUTER_API_KEY`), with the default model unless `BOT_AI_MODEL` is set. */
 const rag = new RagService({
   model: process.env.BOT_AI_MODEL || DEFAULT_ANSWER_MODEL,
   maxTokens: DEFAULT_ANSWER_MAX_TOKENS,

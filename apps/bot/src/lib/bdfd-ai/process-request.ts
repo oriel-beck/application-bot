@@ -16,7 +16,6 @@ import {
 } from './response-utils.js';
 import { BdscriptValidationError } from '@application-bot/bdfd-core/ai/bdscript-validation.js';
 import { type RagMode, UNANSWERED_TURN } from '@application-bot/bdfd-core/ai/rag.service.js';
-import type { BdfdAiChannelKind } from './channel-utils.js';
 
 export type AiRequestSource =
   | { type: 'message'; message: Message<true> }
@@ -38,8 +37,6 @@ export interface ProcessAiRequestOptions {
   conversation?: boolean;
   /** Mode prompt on top of the base prompt (default `assistant`; `/search ai` uses `wiki`). */
   mode?: RagMode;
-  /** Set for questions in support posts and tickets (mentions, replies, `/ai`): the exchange is logged for the web chat. */
-  exchangeLog?: { kind: BdfdAiChannelKind; ownerId: string; title: string };
 }
 
 type EditableMessage = {
@@ -52,24 +49,6 @@ async function replyInteraction(interaction: Command.ChatInputCommandInteraction
   } else {
     await interaction.reply(options).catch(() => null);
   }
-}
-
-function askerOf(source: AiRequestSource): { guildId: string; id: string; name: string } | null {
-  if (source.type === 'message') {
-    const { message } = source;
-    return {
-      guildId: message.guildId,
-      id: message.author.id,
-      name: message.member?.displayName ?? message.author.displayName
-    };
-  }
-  const { interaction } = source;
-  if (!interaction.inCachedGuild()) return null;
-  return {
-    guildId: interaction.guildId,
-    id: interaction.user.id,
-    name: interaction.member.displayName
-  };
 }
 
 async function createThinkingSurface(source: AiRequestSource): Promise<EditableMessage | null> {
@@ -91,17 +70,7 @@ async function createThinkingSurface(source: AiRequestSource): Promise<EditableM
 }
 
 export async function processAiRequest(options: ProcessAiRequestOptions): Promise<void> {
-  const {
-    container,
-    channelId,
-    userText,
-    source,
-    ignoreAiEnabled,
-    skipChannelTracking,
-    conversation,
-    mode,
-    exchangeLog
-  } = options;
+  const { container, channelId, userText, source, ignoreAiEnabled, skipChannelTracking, conversation, mode } = options;
   // History and the thinking lock go together: two answers at once would interleave the saved turns.
   const useHistory = !skipChannelTracking || Boolean(conversation);
 
@@ -165,7 +134,7 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
 
   try {
     const history = useHistory ? await container.aiConversation.getHistory(channelId) : [];
-    const { answer, sources, sourceLinks } = await container.rag.query(userText, history, { mode });
+    const { answer, sources } = await container.rag.query(userText, history, { mode });
 
     animation.stop();
 
@@ -178,24 +147,6 @@ export async function processAiRequest(options: ProcessAiRequestOptions): Promis
     }
     if (!skipChannelTracking) {
       await container.aiRate.incrementUsage(channelId);
-    }
-
-    const asker = askerOf(source);
-    if (exchangeLog && asker) {
-      await container.aiConversation
-        .logExchange({
-          guildId: asker.guildId,
-          channelId,
-          kind: exchangeLog.kind,
-          title: exchangeLog.title,
-          ownerId: exchangeLog.ownerId,
-          askerId: asker.id,
-          askerName: asker.name,
-          question: userText,
-          answer,
-          sources: sourceLinks
-        })
-        .catch((dbErr: unknown) => console.error('[bdfd-ai] failed to log the exchange for the web chat:', dbErr));
     }
   } catch (err) {
     const userId = source.type === 'message' ? source.message.author.id : source.interaction.user.id;
